@@ -1,11 +1,15 @@
 # Elle başlatılır: asıl sayfayı uydurma verilerle sanal iPhone'da dener. Sayfa ve deneme gizli ayardan gelir, sonuç şifreli yüklenir.
 name: asil-sayfa
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      mac:
+        default: macos-latest
 permissions:
   contents: read
 jobs:
   dene:
-    runs-on: macos-15-intel
+    runs-on: ${{ inputs.mac }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
