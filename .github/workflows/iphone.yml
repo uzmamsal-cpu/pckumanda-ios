@@ -9,7 +9,7 @@ permissions:
   contents: read
 jobs:
   derle:
-    runs-on: macos-15-intel # açık depoda ARM Mac kuyruğu 15 dk'da iptal oluyor
+    runs-on: macos-latest # kuyrukta 15 dk'da iptal olursa yeniden başlatılır; Intel iki kat yavaş
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5

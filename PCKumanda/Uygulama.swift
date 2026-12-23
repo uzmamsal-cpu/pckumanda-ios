@@ -41,7 +41,11 @@ struct Tarayici: UIViewRepresentable {
 final class Sayfa: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate {
     enum Durum { case aciliyor, acik, kopuk }
     @Published var durum = Durum.aciliyor
-    let gorunum = WKWebView()
+    let gorunum: WKWebView = {
+        let ayar = WKWebViewConfiguration()
+        ayar.applicationNameForUserAgent = "PCKumanda/1"  // sayfa uygulamada açıldığını buradan anlar
+        return WKWebView(frame: .zero, configuration: ayar)
+    }()
     private var yeniden: Timer?
 
     override init() {
