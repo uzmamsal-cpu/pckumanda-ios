@@ -12,7 +12,7 @@ jobs:
     runs-on: macos-15-intel # açık depoda ARM Mac kuyruğu 15 dk'da iptal oluyor
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: En yeni Xcode
         run: |
           X=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
@@ -36,7 +36,7 @@ jobs:
           cd cikti && zip -qry PCKumanda.ipa Payload && rm -rf Payload
           "$(brew --prefix openssl@3)/bin/openssl" enc -aes-256-cbc -pbkdf2 -salt -in PCKumanda.ipa -out PCKumanda.ipa.sifreli -pass env:IPA_SIFRE
           rm PCKumanda.ipa && ls -la
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         if: always()
         with:
           name: iphone

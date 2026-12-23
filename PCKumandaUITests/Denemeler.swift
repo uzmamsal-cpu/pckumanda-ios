@@ -54,12 +54,12 @@ final class Denemeler: XCTestCase {
         gor("Bilgisayara ulaşılamıyor", 60)
         cek("kopuk")
         try await sunucu("ac")
-        app.buttons["Yeniden dene"].tap()
-        gor("Deneme sayfası")
+        gor("Deneme sayfası", 90)  // düğmeye basmadan kendisi toparlanır
         cek("acik")
         // telefonda saklananlar (hazır düzenler) kapanınca kaybolmaz
         let onceki = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'açılış:'")).firstMatch.label
-        try await Task.sleep(nanoseconds: 3_000_000_000)  // WebKit saklamayı gecikmeli yazar
+        try await Task.sleep(nanoseconds: 9_000_000_000)  // WebKit saklamayı gecikmeli yazar; bu arada sayfa kendi kendine yenilenmemeli
+        XCTAssertTrue(app.staticTexts[onceki].exists)
         app.terminate()
         app.launch()
         gor("Deneme sayfası")

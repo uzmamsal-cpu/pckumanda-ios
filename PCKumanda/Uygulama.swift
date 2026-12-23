@@ -42,6 +42,7 @@ final class Sayfa: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegat
     enum Durum { case aciliyor, acik, kopuk }
     @Published var durum = Durum.aciliyor
     let gorunum = WKWebView()
+    private var yeniden: Timer?
 
     override init() {
         super.init()
@@ -56,9 +57,16 @@ final class Sayfa: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegat
         ac()
     }
 
-    func ac() {
-        durum = .aciliyor
+    func ac(sessiz: Bool = false) {
+        yeniden?.invalidate()
+        if !sessiz { durum = .aciliyor }
         gorunum.load(URLRequest(url: adres, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15))
+    }
+
+    private func koptu() {  // Tailscale geç bağlanabilir: düğmeye basmadan da toparlansın
+        durum = .kopuk
+        yeniden?.invalidate()
+        yeniden = Timer.scheduledTimer(withTimeInterval: 5, repeats: false) { [weak self] _ in self?.ac(sessiz: true) }
     }
 
     // MARK: gezinme
@@ -70,7 +78,7 @@ final class Sayfa: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegat
 
     func webView(_: WKWebView, decidePolicyFor c: WKNavigationResponse) async -> WKNavigationResponsePolicy {
         if let kod = (c.response as? HTTPURLResponse)?.statusCode, kod >= 400 {  // 502: Tailscale var, program kapalı
-            durum = .kopuk
+            koptu()
             return .cancel
         }
         return .allow
@@ -79,11 +87,11 @@ final class Sayfa: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegat
     func webView(_: WKWebView, didFinish _: WKNavigation!) { durum = .acik }
 
     func webView(_: WKWebView, didFailProvisionalNavigation _: WKNavigation!, withError hata: Error) {
-        if (hata as NSError).code != NSURLErrorCancelled { durum = .kopuk }
+        if (hata as NSError).code != NSURLErrorCancelled { koptu() }
     }
 
     func webView(_: WKWebView, didFail _: WKNavigation!, withError hata: Error) {
-        if (hata as NSError).code != NSURLErrorCancelled { durum = .kopuk }
+        if (hata as NSError).code != NSURLErrorCancelled { koptu() }
     }
 
     func webViewWebContentProcessDidTerminate(_: WKWebView) { ac() }  // iOS bellek için sayfayı atmış: boş ekran kalmasın
