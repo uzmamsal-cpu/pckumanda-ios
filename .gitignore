@@ -1,0 +1,7 @@
+.ipa-sifre
+iphone/
+cikti/
+build/
+__pycache__/
+*.xcodeproj/
+PCKumanda/Info.plist
