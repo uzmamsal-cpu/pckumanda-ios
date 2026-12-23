@@ -22,7 +22,7 @@ function paylas() { tuval.toBlob(async r => {
   try { await navigator.share({files: [d]}); yaz("paylaşıldı"); } catch (e) { yaz("paylaşma:" + e.name); }
 }, "image/jpeg"); }
 </script>"""
-acik = True
+acik, son = True, ""
 
 
 class S(BaseHTTPRequestHandler):
@@ -30,12 +30,19 @@ class S(BaseHTTPRequestHandler):
         global acik
         if self.path in ("/kapat", "/ac"):
             acik = self.path == "/ac"
-        govde = SAYFA.encode()
+        govde = (son if self.path == "/son" else SAYFA).encode()
         self.send_response(200 if acik or self.path == "/kapat" else 502)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(govde)))
         self.end_headers()
         self.wfile.write(govde)
+
+    def do_POST(self):
+        global son
+        son = f"{self.path} {self.headers.get('X-Aktar')} {self.rfile.read(int(self.headers['Content-Length'])).decode()}"
+        self.send_response(404 if self.path == "/api/yok" else 200)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
 
 
 HTTPServer(("127.0.0.1", 8898), S).serve_forever()

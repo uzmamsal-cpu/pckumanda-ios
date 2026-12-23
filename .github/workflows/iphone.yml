@@ -29,7 +29,7 @@ jobs:
           [ -n "$SUNUCU" ] && [ -n "$IPA_SIFRE" ] || { echo "Gizli ayar yok"; exit 1; }
           git checkout PCKumanda/Uygulama.swift
           perl -pi -e 's/__SUNUCU__/$ENV{SUNUCU}/' PCKumanda/Uygulama.swift
-          ! grep -q __SUNUCU__ PCKumanda/Uygulama.swift
+          if grep -q __SUNUCU__ PCKumanda/Uygulama.swift; then exit 1; fi
           xcodebuild -project PCKumanda.xcodeproj -scheme PCKumanda -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/cihaz CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build -quiet
           mkdir -p cikti/Payload
           cp -R build/cihaz/Build/Products/Release-iphoneos/PCKumanda.app cikti/Payload/

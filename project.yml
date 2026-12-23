@@ -27,13 +27,25 @@ targets:
         CFBundleDisplayName: PC Kumanda
         CFBundleDevelopmentRegion: tr
         CFBundleShortVersionString: "1.0"
-        CFBundleVersion: "1"
+        CFBundleVersion: "2"
         LSRequiresIPhoneOS: true
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         NSAppTransportSecurity: {NSAllowsLocalNetworking: true} # yalnız sanal iPhone denemesi (http://localhost) için
         NSPhotoLibraryAddUsageDescription: Ekran görüntüsünü Fotoğraflar'a kaydetmek için.
         ITSAppUsesNonExemptEncryption: false
+  PCKumandaTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [PCKumandaTests]
+    dependencies:
+      - target: PCKumanda
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.pckumanda.app.tests
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/PCKumanda.app/PCKumanda"
+        BUNDLE_LOADER: "$(TEST_HOST)"
   PCKumandaUITests:
     type: bundle.ui-testing
     platform: iOS
@@ -50,7 +62,8 @@ schemes:
     build:
       targets:
         PCKumanda: all
+        PCKumandaTests: [test]
         PCKumandaUITests: [test]
     test:
       config: Debug
-      targets: [PCKumandaUITests]
+      targets: [PCKumandaTests, PCKumandaUITests]
