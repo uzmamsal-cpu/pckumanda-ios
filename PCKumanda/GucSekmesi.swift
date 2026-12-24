@@ -11,7 +11,7 @@ struct GucSekmesi: View {
             islem("lock", "Kilitle", "kilitle", nil, "Kilitlendi")
             islem("moon", "Ekranları karart", "karart", nil, "Ekranlar karartılıyor")
             islem("arrow.clockwise", "Yeniden başlat", "yeniden", ("Bilgisayar yeniden başlasın mı?", "Kaydedilmemiş oyun ya da iş kaybolabilir."), "Yeniden başlatılıyor")
-            islem("powersleep", "Uyut", "uyut", ("Bilgisayar uyusun mu?", "Telefondan geri açılamaz."), "Uyutuluyor")
+            islem("zzz", "Uyut", "uyut", ("Bilgisayar uyusun mu?", "Telefondan geri açılamaz."), "Uyutuluyor")
             islem("power", "Kapat", "kapat", ("Bilgisayar kapansın mı?", "Kaydedilmemiş oyun ya da iş kaybolabilir. Telefondan geri açılamaz."), "Kapatılıyor", renk: .red)
             Baslik("Süreli kapat")
             if let k = d?.kapanis {

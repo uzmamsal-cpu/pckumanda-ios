@@ -26,6 +26,7 @@ final class Merkez: ObservableObject {
     }
 
     func sor(_ baslik: String, _ mesaj: String, _ dugme: String) async -> Bool {
+        cevapla(false)  // önceki soru başka sayfanın altında kalmış olabilir
         let ara = 0.6 - Date().timeIntervalSince(sonSoru)  // önceki soru ekrandan çıkmadan yenisi açılamaz
         if ara > 0 { try? await Task.sleep(nanoseconds: UInt64(ara * 1e9)) }
         guard soru == nil else { return false }
@@ -33,10 +34,10 @@ final class Merkez: ObservableObject {
     }
 
     func cevapla(_ evet: Bool) {
-        let s = soru
+        guard let s = soru else { return }
         soru = nil
         sonSoru = Date()
-        s?.cevap.resume(returning: evet)
+        s.cevap.resume(returning: evet)
     }
 
     /// Kullanıcının istediği iş: olmazsa nedeni yazar

@@ -47,12 +47,6 @@ struct Ana: View {
             PanoSekmesi().tabItem { Label("Pano", systemImage: "music.note.list") }
             GucSekmesi().tabItem { Label("Güç", systemImage: "power") }
         }
-        .safeAreaInset(edge: .top, spacing: 0) {
-            if m.kopuk {
-                Text("Bilgisayara ulaşılamıyor").font(.subheadline.weight(.semibold)).foregroundColor(.white)
-                    .frame(maxWidth: .infinity).padding(.vertical, 10).background(Color.red, in: RoundedRectangle(cornerRadius: 12)).padding(.horizontal, 16)
-            }
-        }
         .overlay(alignment: .bottom) {
             if let y = m.yazi {
                 Text(y).multilineTextAlignment(.center).foregroundColor(Color(.systemBackground))
@@ -61,7 +55,6 @@ struct Ana: View {
             }
         }
         .animation(.spring(response: 0.3, dampingFraction: 0.85), value: m.yazi)
-        .animation(.spring(response: 0.3, dampingFraction: 0.85), value: m.kopuk)
         .alert(m.soru?.baslik ?? "", isPresented: Binding(get: { m.soru != nil }, set: { _ in }), presenting: m.soru) { s in
             Button("Vazgeç", role: .cancel) { m.cevapla(false) }
             Button(s.dugme, role: .destructive) { m.cevapla(true) }

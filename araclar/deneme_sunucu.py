@@ -74,7 +74,7 @@ class S(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", "application/octet-stream")
         self.end_headers()
-        video, no = dosya("deneme.video"), 0
+        video, no, bas = dosya("deneme.video"), 0, time.time()
         hiz.update(giden=0, son=0)
         try:
             while not {"kopuk", "kilitli"} & set(durum):
@@ -85,7 +85,7 @@ class S(BaseHTTPRequestHandler):
                     hiz["giden"] = no
                     self.wfile.write(struct.pack(">II", boy, no) + video[i + 4:i + 4 + boy])
                     i += 4 + boy
-                    time.sleep(1 / 30)
+                    time.sleep(max(0, bas + no / 30 - time.time()))  # bulutta kısa uykular uzuyor: saate göre
         except OSError:
             pass
 

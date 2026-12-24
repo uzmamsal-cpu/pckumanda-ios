@@ -3,6 +3,7 @@ import SwiftUI
 // Sekmelerin ortak parçaları
 
 struct Sayfa<Icerik: View>: View {
+    @EnvironmentObject var m: Merkez
     @ViewBuilder let icerik: Icerik
 
     var body: some View {
@@ -11,6 +12,15 @@ struct Sayfa<Icerik: View>: View {
                 .frame(maxWidth: 640).padding(.horizontal, 16).padding(.vertical, 12).frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
+        .safeAreaInset(edge: .top, spacing: 0) {  // kayan içerik saatin altında okunmaz hale gelmesin
+            ZStack {
+                if m.kopuk {
+                    Text("Bilgisayara ulaşılamıyor").font(.subheadline.weight(.semibold)).foregroundColor(.white)
+                        .frame(maxWidth: .infinity).padding(.vertical, 10).background(Color.red, in: RoundedRectangle(cornerRadius: 12)).padding(.horizontal, 16).padding(.bottom, 8)
+                }
+            }.frame(maxWidth: .infinity, minHeight: 1).background(.bar)
+        }
+        .animation(.spring(response: 0.3, dampingFraction: 0.85), value: m.kopuk)
         .background(Color(.systemGroupedBackground).ignoresSafeArea())
     }
 }

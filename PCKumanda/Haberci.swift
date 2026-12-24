@@ -9,6 +9,7 @@ import UserNotifications
 final class Haberci: NSObject, UNUserNotificationCenterDelegate {
     static let ortak = Haberci()
     private let ayar = UserDefaults.standard, merkez = UNUserNotificationCenter.current()
+    private var ekSure = UIBackgroundTaskIdentifier.invalid
     private var calar: AVAudioPlayer?, dongu: Task<Void, Never>?
 
     var acik: Bool { ayar.bool(forKey: "haber") }
@@ -87,8 +88,23 @@ final class Haberci: NSObject, UNUserNotificationCenterDelegate {
 
     @objc private func sesSifirlandi() { calar = nil; sesiSurdur() }
 
-    @objc private func sesKesildi(_ n: Notification) {  // telefon görüşmesi bitti
-        if n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt == AVAudioSession.InterruptionType.ended.rawValue { sesiSurdur() }
+    @objc private func sesKesildi(_ n: Notification) {  // telefon görüşmesi
+        if n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt == AVAudioSession.InterruptionType.ended.rawValue { return sesiSurdur() }
+        guard acik, ekSure == .invalid else { return }
+        ekSure = UIApplication.shared.beginBackgroundTask { [weak self] in self?.ekSureBitti() }  // ses yokken iOS hemen uyutmasın
+        Task {
+            while ekSure != .invalid, calar?.isPlaying != true {
+                try? await Task.sleep(nanoseconds: 3_000_000_000)
+                sesiSurdur()
+            }
+            ekSureBitti()
+        }
+    }
+
+    private func ekSureBitti() {
+        guard ekSure != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(ekSure)
+        ekSure = .invalid
     }
 
     @objc private func kapaniyor() {

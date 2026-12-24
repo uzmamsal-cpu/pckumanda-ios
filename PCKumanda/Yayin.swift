@@ -1,4 +1,5 @@
 import AVFoundation
+import Network
 import SwiftUI
 
 enum Akis {
@@ -50,6 +51,9 @@ final class Yayin: NSObject, URLSessionDataDelegate {
     private let kuyruk = DispatchQueue(label: "yayin", qos: .userInteractive)  // aşağıdaki değişkenlere yalnız burada dokunulur
     private var oturum: URLSession!
     private var saat: DispatchSourceTimer?
+    private var gorev: URLSessionDataTask?
+    private let ag = NWPathMonitor()
+    private var agAdi: String?
     private var kalan = Data()
     private var bicim: CMVideoFormatDescription?
     private var kimlik = ""
@@ -64,13 +68,15 @@ final class Yayin: NSObject, URLSessionDataDelegate {
         sira.underlyingQueue = kuyruk
         sira.maxConcurrentOperationCount = 1
         let ayar = URLSessionConfiguration.ephemeral
-        ayar.timeoutIntervalForRequest = 10
+        ayar.timeoutIntervalForRequest = 5  // kare hiç durmaz; susmuşsa bağlantı ölmüştür
         oturum = URLSession(configuration: ayar, delegate: self, delegateQueue: sira)
         let s = DispatchSource.makeTimerSource(queue: kuyruk)
         s.schedule(deadline: .now() + 0.1, repeating: 0.1)
         s.setEventHandler { [weak self] in self?.haberVer() }
         s.resume()
         saat = s
+        ag.pathUpdateHandler = { [weak self] yol in self?.agDegisti(yol.availableInterfaces.map { $0.name }.joined()) }
+        ag.start(queue: kuyruk)
         kuyruk.async { self.baglan() }
     }
 
@@ -78,6 +84,7 @@ final class Yayin: NSObject, URLSessionDataDelegate {
         kuyruk.async { [self] in
             bitti = true
             saat?.cancel()
+            ag.cancel()
             oturum.invalidateAndCancel()
         }
     }
@@ -91,11 +98,19 @@ final class Yayin: NSObject, URLSessionDataDelegate {
         bildirilen = 0
         katman.flush()
         guard let istek = try? Baglanti.istek("yayin/\(uc)/\(kimlik)") else { return }
-        oturum.dataTask(with: istek).resume()
+        gorev = oturum.dataTask(with: istek)
+        gorev?.resume()
+    }
+
+    private func agDegisti(_ yeni: String) {  // Wi-Fi ↔ mobil: bilgisayar hız sınırını bağlanırken seçer
+        defer { agAdi = yeni }
+        guard let agAdi, agAdi != yeni else { return }
+        kuyruk.asyncAfter(deadline: .now() + 3) { [weak self] in self?.gorev?.cancel() }
     }
 
     private func haberVer() {  // bilgisayar hızı buna göre ayarlar: telefon yetişemezse kare atlar
-        guard !haberYolda, gosterilen > bildirilen, let istek = try? Baglanti.istek("yayin", ["id": kimlik, "no": Int(gosterilen)]) else { return }
+        guard !haberYolda, gosterilen > bildirilen, var istek = try? Baglanti.istek("yayin", ["id": kimlik, "no": Int(gosterilen)]) else { return }
+        istek.timeoutInterval = 3
         haberYolda = true
         bildirilen = gosterilen
         Baglanti.oturum.dataTask(with: istek) { [weak self] _, _, _ in

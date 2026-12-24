@@ -92,11 +92,13 @@ final class Denemeler: XCTestCase {
         XCTAssertTrue((20...140).contains(c["son"]!), "öteki ekranın yayını başlamadı: \(c)")
         app.buttons["Kaydet"].tap()
         let izin = ana.alerts.buttons.element(boundBy: 1)
-        if izin.waitForExistence(timeout: 8) {
+        let tamam = app.staticTexts["Fotoğraflar'a kaydedildi"]
+        if !tamam.waitForExistence(timeout: 3) {
+            gor(izin)
             cek("23-izin")
             izin.tap()
+            gor(tamam)
         }
-        gor(app.staticTexts["Fotoğraflar'a kaydedildi"], 10)
         cek("24-kaydedildi")
         XCUIDevice.shared.press(.home)
         try await bekle(4)
@@ -129,8 +131,8 @@ final class Denemeler: XCTestCase {
         app.swipeUp()
         app.buttons["Hazır düzen oluştur"].tap()
         gor(app.navigationBars["Hazır düzen"])
-        app.buttons["Steam"].firstMatch.tap()
-        app.buttons["TeamSpeak"].firstMatch.tap()
+        app.collectionViews.buttons["Steam"].tap()
+        app.collectionViews.buttons["TeamSpeak"].tap()
         cek("32-duzen")
         app.navigationBars.buttons["Kaydet"].tap()
         gor(app.buttons["Oyun düzenini aç"])
@@ -179,6 +181,8 @@ final class Denemeler: XCTestCase {
         try await gitti(#"["cikis", {"id": "b"}]"#)
         try await gitti(#"["tus", {"tus": "oynat"}]"#)
         sekme("Pano")
+        gor(app.buttons["Favoriler"])
+        app.buttons["Favoriler"].tap()
         gor(app.buttons["Alkış"])
         cek("43-pano")
         app.buttons["Alkış"].tap()
@@ -261,11 +265,13 @@ final class Denemeler: XCTestCase {
         let dugme = anahtar.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5))
         dugme.tap()
         let izin = ana.alerts.buttons.element(boundBy: 1)
-        if izin.waitForExistence(timeout: 10) {
+        let ilk = ana.staticTexts["Bildirimler açık"]
+        if !ilk.waitForExistence(timeout: 3) {
+            gor(izin)
             cek("70-izin")
             izin.tap()
+            gor(ilk)
         }
-        gor(ana.staticTexts["Bildirimler açık"], 10)
         cek("71-deneme")
         XCTAssertEqual(anahtar.value as? String, "1")
         XCUIDevice.shared.press(.home)
