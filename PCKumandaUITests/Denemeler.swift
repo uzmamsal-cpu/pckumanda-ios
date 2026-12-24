@@ -44,7 +44,13 @@ final class Denemeler: XCTestCase {
     @MainActor func menudan(_ ad: String, satir: UInt = #line) {
         let d = app.collectionViews.buttons[ad]
         gor(d, satir: satir)
-        for _ in 0..<20 where !d.isHittable { Thread.sleep(forTimeInterval: 0.5) }
+        var yer = CGRect.null
+        for _ in 0..<20 {  // isHittable canlandırma sürerken hata sayılıyor: yeri değişmez olunca basılır
+            Thread.sleep(forTimeInterval: 0.5)
+            let simdi = d.frame
+            if simdi == yer, simdi.width > 0, !simdi.isInfinite { break }
+            yer = simdi
+        }
         d.tap()
     }
 
