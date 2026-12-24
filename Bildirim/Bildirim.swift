@@ -15,6 +15,8 @@ final class Bildirim: UNNotificationServiceExtension {
         icerik.title = y.baslik
         icerik.body = y.yazi
         icerik.threadIdentifier = "android"
+        if let no = y.no { icerik.userInfo["no"] = no }
+        icerik.categoryIdentifier = y.arama == true ? "arama" : y.cevap == true ? "cevap" : ""  // düğmeleri: Haberci.swift
         bitti(icerik)
     }
 }

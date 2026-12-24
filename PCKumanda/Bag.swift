@@ -74,14 +74,18 @@ struct Bag: Codable, Equatable {
 
     static func ozet(_ d: Data) -> Data { Data(SHA256.hash(data: d)) }
 
-    /// Android'in bildirimi: şifresi anahtarın özetinden çıkar, onu yalnız iki telefon bilir. Döner: başlık, yazı
-    static func bildirimAc(_ sifreli: String, anahtar: String) -> (baslik: String, yazi: String)? {
-        struct Yazi: Decodable { let baslik, yazi: String }
+    struct AndroidYazisi: Decodable {
+        let baslik, yazi: String
+        var no: Int?, cevap: Bool?, arama: Bool?
+    }
+
+    /// Android'in bildirimi: şifresi anahtarın özetinden çıkar, onu yalnız iki telefon bilir
+    static func bildirimAc(_ sifreli: String, anahtar: String) -> AndroidYazisi? {
         let onalti = ozet(Data(anahtar.utf8)).map { String(format: "%02x", $0) }.joined()
         guard let d = Data(base64Encoded: sifreli), let kutu = try? AES.GCM.SealedBox(combined: d),
               let acik = try? AES.GCM.open(kutu, using: SymmetricKey(data: ozet(Data(("bildirim:" + onalti).utf8)))),
-              let y = try? JSONDecoder().decode(Yazi.self, from: acik) else { return nil }
-        return (y.baslik, y.yazi)
+              let y = try? JSONDecoder().decode(AndroidYazisi.self, from: acik) else { return nil }
+        return y
     }
 
     #if DEBUG

@@ -13,6 +13,13 @@ final class Haberci: NSObject, UNUserNotificationCenterDelegate {
 
     func hazirla() {
         merkez.delegate = self
+        // kilitliyken de çalışır: kilidi açmak şart koşulmaz
+        merkez.setNotificationCategories([
+            UNNotificationCategory(identifier: "cevap", actions: [UNTextInputNotificationAction(identifier: "cevap", title: "Cevapla", options: [], textInputButtonTitle: "Gönder", textInputPlaceholder: "Cevap yaz")],
+                                   intentIdentifiers: []),
+            UNNotificationCategory(identifier: "arama", actions: [UNNotificationAction(identifier: "sustur", title: "Sustur"), UNNotificationAction(identifier: "reddet", title: "Reddet", options: .destructive)],
+                                   intentIdentifiers: []),
+        ])
         let hedef = Tur.allCases.filter { acik($0) && Bag.al($0) != nil }
         guard !hedef.isEmpty else { return }
         Task {  // numara arada değişebilir: her açılışta yeniden verilir
@@ -58,10 +65,32 @@ final class Haberci: NSObject, UNUserNotificationCenterDelegate {
         bekleyen = nil
     }
 
+    /// Bildirimin altındaki düğmeler; uygulama açılmadan. Gitmezse yazılan kaybolmasın diye yeni bildirimde gösterilir
+    private nonisolated func androide(_ ne: String, _ c: UNNotificationResponse) async {
+        do {
+            if ne == "cevap" {
+                guard let y = (c as? UNTextInputNotificationResponse)?.userText, let no = c.notification.request.content.userInfo["no"] as? Int else { return }
+                try await Baglanti.iste("cevap", ["no": no, "metin": y], .android)
+            } else {
+                try await Baglanti.iste("arama", ["is": ne], .android)
+            }
+        } catch {
+            let i = UNMutableNotificationContent()
+            i.title = ne == "cevap" ? "Cevap gitmedi" : "Olmadı"
+            i.body = [(error as? Hata)?.mesaj, (c as? UNTextInputNotificationResponse)?.userText].compactMap { $0 }.joined(separator: "\n")
+            i.sound = .default
+            i.userInfo = ["kaynak": "android"]
+            try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString, content: i, trigger: nil))
+        }
+    }
+
     nonisolated func userNotificationCenter(_: UNUserNotificationCenter, willPresent _: UNNotification) async -> UNNotificationPresentationOptions { [.banner, .sound] }
 
     /// Android'in bildirimine dokununca Android'in sayfası açılır
     nonisolated func userNotificationCenter(_: UNUserNotificationCenter, didReceive c: UNNotificationResponse) async {
+        let ne = c.actionIdentifier
+        if ["cevap", "sustur", "reddet"].contains(ne) { return await androide(ne, c) }
+        guard ne == UNNotificationDefaultActionIdentifier else { return }
         let t: Tur = c.notification.request.content.userInfo["kaynak"] as? String == "android" ? .android : .bilgisayar
         UserDefaults.standard.set(t.rawValue, forKey: "cihaz")
     }

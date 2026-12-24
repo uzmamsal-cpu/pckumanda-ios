@@ -18,6 +18,7 @@ ILK = [dict(pid=p, ad=a, pencere=p * 10 + i, baslik=b, adet=k, donuk=d, gb=g, ha
     (2, "Not Defteri", "teklif.txt", 0, 1, True, 0), (3, "Oyun", "Oyun", 0, 1, False, 1.4))]
 KISAYOLLAR = ["Blender", "Google Chrome", "Opera GX Internet Browser", "Ses Değiştirici", "Steam", "TeamSpeak"]
 SESLER = {"Efekt": ["Zil.mp3"], "Favoriler": ["Alkış.mp3", "Davul.mp3", "Uzun adlı bir ses dosyası örneği.mp3"]}
+duy = [False]
 acik, olay, hiz, durum, ses = [dict(u) for u in ILK], [], {"giden": 0, "son": 0, "buyuk": 0, "konus": 0}, {}, {"seviye": 35, "sessiz": False}
 kapanis, son = [None], [""]
 
@@ -73,8 +74,8 @@ class S(BaseHTTPRequestHandler):
         if self.headers.get("X-Anahtar") != "deneme":
             return self.yolla(401, "Bu telefon bağlı değil")
         if self.server.server_port != 8898 and not uc.startswith("yayin/"):  # Android
-            cevap = {"durum": {"ad": "Deneme Android", "en": 1080, "boy": 2400, "kilitli": "akilitli" in durum, "ekran": True, "dokunma": True, "bildirim": True},
-                     "haber": {"haberler": [dict(no=2, uygulama="WhatsApp", baslik="Ayşe", yazi="Yarın geliyor musunuz?", saat="21:40"), dict(no=1, uygulama="Outlook", baslik="Teklif", yazi="", saat="21:05")]},
+            cevap = {"durum": {"ad": "Deneme Android", "en": 1080, "boy": 2400, "kilitli": "akilitli" in durum, "ekran": True, "dokunma": True, "bildirim": True, "arayan": "Ayşe" if "ariyor" in durum else None, "caliyor": False},
+                     "haber": {"haberler": [dict(no=2, uygulama="WhatsApp", baslik="Ayşe", yazi="Yarın geliyor musunuz?", saat="21:40", cevap=True), dict(no=1, uygulama="Outlook", baslik="Teklif", yazi="", saat="21:05")]},
                      "cihazlar": {"cihazlar": [dict(tur="iphone", ad="iPhone")] + [dict(tur="pc", ad="PC")] * ("ayri" not in durum)}}.get(uc)
             return self.yolla(200 if cevap else 404, cevap or "Yok")
         if uc.startswith("yayin/"):
@@ -92,7 +93,7 @@ class S(BaseHTTPRequestHandler):
             time.sleep(3)
         cevap = {"ekran": {"ekranlar": [[1920, 1080], [1920, 1080]]}, "uygulama": {"acik": acik, "kapanan": ["Oyun 22:35"], "kisayollar": KISAYOLLAR},
                  "ses": {"calan": "Parça · Sanatçı", "ana": ana, "cikislar": [dict(id="a", ad="Hoparlör", secili=True), dict(id="b", ad="Monitör", secili=False)],
-                         "uygulamalar": [dict(ad="Google Chrome", seviye=60, sessiz=False), dict(ad="Sistem sesleri", seviye=100, sessiz=True)]},
+                         "uygulamalar": [dict(ad="Google Chrome", seviye=60, sessiz=False, duy=duy[0]), dict(ad="Sistem sesleri", seviye=100, sessiz=True, duy=None)], "duyKapali": []},
                  "pano": {"sesler": None if "panosuz" in durum else SESLER}, 
                  "guc": {"acilis": "1", "bilgisayar": "İşlemci %8 · Bellek %44 · C: 340 GB boş · 5 saattir açık", "kapanis": kapanis[0]},
                  "cihazlar": {"cihazlar": [dict(tur="iphone", ad="iPhone")] + [dict(tur="android", ad="Deneme Android")] * ("ayri" not in durum)}}.get(uc)
@@ -178,6 +179,8 @@ class S(BaseHTTPRequestHandler):
             cevap = {"sonuc": "acik" if g["ad"] == "Not Defteri" and not g["zorla"] else "kapandi"}
             if cevap["sonuc"] == "kapandi":
                 acik[:] = [u for u in acik if u["pencere"] != g["pencere"]]
+        if uc == "duy":
+            duy[0] = g["ac"]
         if uc == "ses" and g["ad"] is None:
             ses.update({k: v for k, v in g.items() if k != "ad"})
         if uc == "guc" and g["is"] == "sureli":

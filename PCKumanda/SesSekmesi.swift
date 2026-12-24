@@ -20,20 +20,44 @@ struct SesSekmesi: View {
                     tus("oynat", "playpause.fill", "Oynat ya da durdur")
                     tus("sonraki", "forward.end.fill", "Sonraki")
                 }.buttonStyle(KartDugme())
-                if !d.uygulamalar.isEmpty {
+                if !d.uygulamalar.isEmpty || d.secimVar {
                     Baslik("Uygulamalar")
                     Kart {
                         ForEach(d.uygulamalar) { u in
                             if u.id != d.uygulamalar.first?.id { Divider().padding(.leading, 14) }
-                            SesCubugu(ad: u.ad, seviye: u.seviye, sessiz: u.sessiz) { degisim += 1 }
+                            HStack(spacing: 0) {
+                                SesCubugu(ad: u.ad, seviye: u.seviye, sessiz: u.sessiz) { degisim += 1 }
+                                if let duy = u.duy { kulaklik(u.ad, duy) }
+                            }
+                        }
+                        ForEach(d.duyKapali ?? [], id: \.self) { ad in
+                            HStack(spacing: 0) {
+                                Text(ad + " kapalı").font(.subheadline).foregroundColor(.secondary).lineLimit(1).padding(.leading, 14)
+                                Spacer()
+                                kulaklik(ad, true)
+                            }
                         }
                     }
+                    Not(d.secimVar ? "Konuşurken yalnız kulaklığı mavi olanları duyarsınız." : "Konuşurken hepsini duyarsınız. Seçmek için kulaklığa dokunun.")
                 }
             } else if engel == nil {
                 Bekleme()
             }
         }
         .tazelenir(aralik: 3) { await tazele() }
+    }
+
+    private func kulaklik(_ ad: String, _ acik: Bool) -> some View {
+        Button {
+            degisim += 1
+            m.yap {
+                try await Baglanti.iste("duy", ["ad": ad, "ac": !acik])
+                await tazele()
+            }
+        } label: {
+            Image(systemName: "headphones").foregroundColor(acik ? .white : .secondary).frame(width: 36, height: 36)
+                .background(acik ? Color.accentColor : .clear, in: Circle()).frame(width: 52, height: 52).contentShape(Rectangle())
+        }.buttonStyle(.plain).accessibilityLabel(ad + " konuşurken duyulsun").accessibilityAddTraits(acik ? .isSelected : [])
     }
 
     private func cikisSecimi(_ d: Sesler) -> some View {

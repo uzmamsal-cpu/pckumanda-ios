@@ -71,11 +71,11 @@ struct Cihazlar: Decodable, Equatable {
     let cihazlar: [Cihaz]
 }
 
-struct AndroidDurum: Decodable, Equatable { let ad: String, en: Double, boy: Double, kilitli, ekran, dokunma, bildirim: Bool }
+struct AndroidDurum: Decodable, Equatable { let ad: String, en: Double, boy: Double, kilitli, ekran, dokunma, bildirim: Bool, arayan: String?, caliyor: Bool? }
 
 struct AndroidHaberleri: Decodable, Equatable {
     struct Haber: Decodable, Equatable, Identifiable {
-        let no: Int, uygulama, baslik, yazi, saat: String
+        let no: Int, uygulama, baslik, yazi, saat: String, cevap: Bool?
         var id: Int { no }
     }
     let haberler: [Haber]
@@ -95,11 +95,12 @@ struct Uygulamalar: Decodable, Equatable {
 struct Sesler: Decodable, Equatable {
     struct Duzey: Decodable, Equatable { let seviye: Int, sessiz: Bool }
     struct Uygulama: Decodable, Equatable, Identifiable {
-        let ad: String, seviye: Int, sessiz: Bool
+        let ad: String, seviye: Int, sessiz: Bool, duy: Bool?  // nil: seçilemez
         var id: String { ad }
     }
     struct Cikis: Decodable, Equatable, Identifiable { let id: String, ad: String, secili: Bool }
-    let calan: String?, ana: Duzey, cikislar: [Cikis], uygulamalar: [Uygulama]
+    let calan: String?, ana: Duzey, cikislar: [Cikis], uygulamalar: [Uygulama], duyKapali: [String]?
+    var secimVar: Bool { !(duyKapali ?? []).isEmpty || uygulamalar.contains { $0.duy == true } }
 }
 
 struct Pano: Decodable, Equatable { let sesler: [String: [String]]? }

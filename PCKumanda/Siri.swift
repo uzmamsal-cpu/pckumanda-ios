@@ -35,8 +35,19 @@ struct Muzik: AppIntent {
     }
 }
 
+struct Konus: AppIntent {
+    static var title: LocalizedStringResource = "Bilgisayarda konuş"
+    static var openAppWhenRun = true  // iPhone mikrofonu yalnız öndeki uygulamaya açtırır; sonra arkada sürer
+    @MainActor func perform() async throws -> some IntentResult {
+        try await Konusma.ortak.ac()
+        return .result()
+    }
+}
+
 struct Komutlar: AppShortcutsProvider {  // Siri'ye söylenecek sözde uygulamanın adı geçmek zorunda
     static var appShortcuts: [AppShortcut] {
+        AppShortcut(intent: Konus(), phrases: ["\(.applicationName) konuş", "\(.applicationName) ile konuşmaya başla"],
+                    shortTitle: "Konuş", systemImageName: "mic")
         AppShortcut(intent: Kilitle(), phrases: ["\(.applicationName) kilitle", "\(.applicationName) ile bilgisayarı kilitle"],
                     shortTitle: "Kilitle", systemImageName: "lock")
         AppShortcut(intent: Karart(), phrases: ["\(.applicationName) ekranları karart", "\(.applicationName) ile ekranları karart"],
