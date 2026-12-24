@@ -6,7 +6,7 @@ struct Hata: Error {
 }
 
 /// Anahtar yalnız bağlı cihaza gider: yönlendirme izlenmez, Android'in sertifikası ezberdekiyle karşılaştırılır
-private final class Yonlenmez: NSObject, URLSessionTaskDelegate {
+final class Yonlenmez: NSObject, URLSessionTaskDelegate {
     func urlSession(_: URLSession, task _: URLSessionTask, willPerformHTTPRedirection _: HTTPURLResponse, newRequest _: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
         completionHandler(nil)
     }

@@ -26,8 +26,8 @@ targets:
       properties:
         CFBundleDisplayName: PC Kumanda
         CFBundleDevelopmentRegion: tr
-        CFBundleShortVersionString: "3.0"
-        CFBundleVersion: "11"
+        CFBundleShortVersionString: "3.1"
+        CFBundleVersion: "12"
         LSRequiresIPhoneOS: true
         UILaunchScreen: {}
         NSMicrophoneUsageDescription: Bilgisayardaki sesli sohbette telefonunuzla konuşmak için.
@@ -35,7 +35,14 @@ targets:
         NSCameraUsageDescription: Öteki cihazın ekranındaki kare kodu okutmak için.
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         NSAppTransportSecurity: {NSAllowsArbitraryLoads: true} # Android kendi sertifikasını kullanır; adres ve sertifika uygulamada denetlenir (Esleme.swift)
-        NSPhotoLibraryAddUsageDescription: Ekran görüntüsünü Fotoğraflar'a kaydetmek için.
+        NSPhotoLibraryAddUsageDescription: Ekran görüntüsünü ve aldığınız fotoğrafları Fotoğraflar'a kaydetmek için.
+        NSPhotoLibraryUsageDescription: Seçtiğiniz fotoğraf ve videoları bilgisayara ya da Android'e aslı gibi göndermek için.
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        CFBundleDocumentTypes: # paylaş menüsünde "PC Kumanda'ya kopyala": her tür dosya
+          - CFBundleTypeName: Dosya
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [public.item, public.data, public.content]
         ITSAppUsesNonExemptEncryption: false
         CFBundleURLTypes: [{CFBundleURLName: com.pckumanda.app, CFBundleURLSchemes: [pckumanda]}] # kare kod
     dependencies:
@@ -57,8 +64,8 @@ targets:
       path: Bildirim/Info.plist
       properties:
         CFBundleDisplayName: PC Kumanda
-        CFBundleShortVersionString: "3.0"
-        CFBundleVersion: "11" # uygulamanınkiyle aynı olmalı
+        CFBundleShortVersionString: "3.1"
+        CFBundleVersion: "12" # uygulamanınkiyle aynı olmalı
         NSExtension: {NSExtensionPointIdentifier: com.apple.usernotifications.service, NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).Bildirim}
     entitlements:
       path: build/Bildirim.entitlements

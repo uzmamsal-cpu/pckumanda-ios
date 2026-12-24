@@ -4,6 +4,7 @@ struct AndroidSayfasi: View {
     var body: some View {
         TabView {
             AndroidSekmesi().tabItem { Label("Ekran", systemImage: "candybarphone") }
+            Gezgin(cihaz: .android).tabItem { Label("Dosyalar", systemImage: "folder") }
             AndroidBildirimleri().tabItem { Label("Bildirimler", systemImage: "bell") }
         }
     }
@@ -62,11 +63,11 @@ struct AndroidSekmesi: View {
         } message: { Text("Önce Android'de yazı kutusuna dokunun.") }
         .onAppear {
             gorunur = true
-            UIApplication.shared.isIdleTimerDisabled = true  // bakarken iPhone kendini kilitlemesin
+            EkranAcik.ayarla("android", true)  // bakarken iPhone kendini kilitlemesin
         }
         .onDisappear {
             gorunur = false
-            UIApplication.shared.isIdleTimerDisabled = false
+            EkranAcik.ayarla("android", false)
         }
         .tazelenir(aralik: 2) { await tazele() }
     }

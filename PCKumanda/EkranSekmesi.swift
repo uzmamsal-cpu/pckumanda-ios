@@ -92,11 +92,11 @@ struct BuyukEkran: View {
         .ignoresSafeArea()
         .persistentSystemOverlays(.hidden).statusBarHidden()
         .onAppear {
-            UIApplication.shared.isIdleTimerDisabled = true  // bakarken telefon kendini kilitlemesin
+            EkranAcik.ayarla("ekran", true)  // bakarken telefon kendini kilitlemesin
             Temsilci.serbest()
         }
         .onDisappear {
-            UIApplication.shared.isIdleTimerDisabled = false
+            EkranAcik.ayarla("ekran", false)
             Temsilci.cevir(.portrait)
         }
         .tazelenir(aralik: 3) {

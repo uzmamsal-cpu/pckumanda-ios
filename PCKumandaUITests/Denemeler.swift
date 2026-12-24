@@ -165,6 +165,10 @@ final class Denemeler: XCTestCase {
         try await bekle(1)
         cek("41-sessiz")
         try await gitti(#""sessiz": true"#)
+        app.buttons["Google Chrome konuşurken duyulsun"].tap()
+        gor(app.staticTexts["Konuşurken yalnız kulaklığı mavi olanları duyarsınız."])
+        try await gitti(#"["duy", {"ac": true, "ad": "Google Chrome"}]"#)
+        cek("41-kulaklik")
         app.buttons["Ses çıkışı"].tap()
         gor(app.buttons["Monitör"])
         cek("42-cikis")
@@ -408,6 +412,47 @@ final class Denemeler: XCTestCase {
         try await bekle(3)
         try await gitti(#"["cihazlar", {"kes": "iphone"}]"#)  // sonradan söylendi
         app.buttons["Bitti"].tap()
+        gor(app.buttons["Cihaz: Bilgisayar"])
+    }
+
+    /// Dosyalar: bakma, alma, bilgisayardan gelen; Android'de aynı ekran
+    @MainActor func testDosyalar() async throws {
+        try await sunucu("gelen")
+        app.launchEnvironment["ANDROID"] = "1"
+        app.launch()
+        let izin = ana.alerts.buttons.element(boundBy: 1)
+        if izin.waitForExistence(timeout: 20) { izin.tap() }  // bildirim izni
+        sekme("Dosyalar")
+        gor(app.staticTexts["gelen.txt geldi"], 60)
+        gor(app.staticTexts["Deneme"])
+        cek("95-dosyalar")
+        app.staticTexts["Deneme"].tap()
+        gor(app.staticTexts["not.txt"])
+        cek("96-klasor")
+        app.staticTexts["not.txt"].tap()
+        gor(app.staticTexts["Deneme notu ğüş"])
+        cek("97-belge")
+        app.buttons["iPhone'a al"].tap()
+        gor(app.staticTexts["not.txt geldi"], 60)
+        gor(app.buttons["iPhone'dan gönder"])
+        app.buttons["iPhone'dan gönder"].tap()
+        gor(app.buttons["Yeni çekilenler"])
+        cek("98-gonder")
+        app.buttons["Dosyalar'dan"].tap()
+        try await bekle(3)
+        cek("99-secici")
+        app.terminate()
+        app.launch()
+        gor(app.buttons["Cihaz: Bilgisayar"], 60)
+        app.buttons["Cihaz: Bilgisayar"].tap()
+        gor(app.collectionViews.buttons["Android"])
+        app.collectionViews.buttons["Android"].tap()
+        sekme("Dosyalar")
+        gor(app.staticTexts["Kamera"])
+        cek("100-android-dosyalar")
+        app.buttons["Cihaz: Android"].tap()
+        gor(app.collectionViews.buttons["Bilgisayar"])
+        app.collectionViews.buttons["Bilgisayar"].tap()
         gor(app.buttons["Cihaz: Bilgisayar"])
     }
 

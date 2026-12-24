@@ -120,4 +120,46 @@ final class BirimDenemeleri: XCTestCase {
         XCTAssertEqual(s[3].x, 0.4)
     }
 
+    private func ornek(_ n: Int) -> Data { Data((0..<n).map { UInt8(truncatingIfNeeded: $0 &* 31 &+ ($0 >> 8)) }) }
+
+    @MainActor private func aktarimBitsin(satir: UInt = #line) async throws {
+        for _ in 0..<240 where Aktarim.shared.satirlar.contains(where: { !$0.bitti }) { try await Task.sleep(nanoseconds: 500_000_000) }
+        XCTAssertEqual(Aktarim.shared.satirlar.filter { !$0.bitti || $0.hatali }.map { $0.ad + ": " + $0.yazi }, [], line: satir)
+    }
+
+    /// iOS'un arka plan servisiyle iki cihazdan: alma, klasör, yarıda kopan gönderme. Android'inki kendi sertifikasıyla.
+    @MainActor func testDosyaAktarimi() async throws {
+        func sor(_ y: String) async throws -> Data { try await URLSession.shared.data(from: URL(string: "http://localhost:8898/" + y)!).0 }
+        _ = try await sor("sifirla")
+        let parmak = String(decoding: try await sor("parmak"), as: UTF8.self)
+        XCTAssertTrue(Bag.sakla(Bag(adres: URL(string: "https://localhost:8900")!, anahtar: "deneme", parmak: parmak), .android))
+        defer { Bag.kes(.android); Bag.kesildi(.android) }
+        let belgeler = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        for t in Tur.allCases {
+            let s = Sunucu.al(t)
+            let kok = try XCTUnwrap(try await s.liste("").varsayilan)
+            let ogeler = try await s.liste(kok).ogeler
+            XCTAssertTrue(ogeler.allSatisfy { $0.cihaz == t })
+            for a in ["rastgele.bin", "Klasör"] { try? FileManager.default.removeItem(at: belgeler.appendingPathComponent(a)) }
+            try await Aktarim.shared.al(ogeler.filter { ["rastgele.bin", "Klasör"].contains($0.ad) }, fotograflara: false)
+            try await aktarimBitsin()
+            XCTAssertEqual(try Data(contentsOf: belgeler.appendingPathComponent("rastgele.bin")), ornek(1_500_123))
+            XCTAssertEqual(try String(contentsOf: belgeler.appendingPathComponent("Klasör/alt/ş&+.txt")), "alt")
+            let ad = "kopuk ğ&+ \(t.rawValue).bin", yol = FileManager.default.temporaryDirectory.appendingPathComponent(ad)
+            try ornek(700_001).write(to: yol)
+            await Aktarim.shared.dosyalardan([yol], cihaz: t, pcKlasor: kok)
+            try await aktarimBitsin()
+            let giden = try XCTUnwrap(try await s.liste(kok).ogeler.first { $0.ad == ad })
+            XCTAssertEqual(try Data(contentsOf: try await s.bakmaIcin(giden)), ornek(700_001))
+            Aktarim.shared.temizle()
+        }
+    }
+
+    func testEskiKayitOkunur() throws {
+        let g = try JSONDecoder().decode(Gorev.self, from: Data(#"{"kimlik":"a","tur":"al","ad":"b","kaynak":"c","klasor":""}"#.utf8))
+        XCTAssertEqual(g.cihaz, .bilgisayar)
+        var h = g
+        h.cihaz = .android
+        XCTAssertEqual(try JSONDecoder().decode(Gorev.self, from: JSONEncoder().encode(h)), h)
+    }
 }

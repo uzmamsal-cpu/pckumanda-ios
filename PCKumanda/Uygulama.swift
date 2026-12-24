@@ -15,7 +15,14 @@ final class Temsilci: NSObject, UIApplicationDelegate {
 
     func application(_: UIApplication, didFinishLaunchingWithOptions _: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         Haberci.ortak.hazirla()
+        _ = Aktarim.shared  // arka planda süren aktarımlara yeniden bağlan
+        try? FileManager.default.removeItem(at: FileManager.default.temporaryDirectory.appendingPathComponent("Bakilan"))  // son bakılan belge kalmasın
         return true
+    }
+
+    /// Uygulama kapalıyken aktarım bitti: iOS uyandırır, sonuç işlenir
+    func application(_: UIApplication, handleEventsForBackgroundURLSession _: String, completionHandler: @escaping () -> Void) {
+        Aktarim.shared.arkaPlanBitti = completionHandler
     }
 
     func application(_: UIApplication, supportedInterfaceOrientationsFor _: UIWindow?) -> UIInterfaceOrientationMask { Self.yonler }
@@ -42,6 +49,15 @@ final class Temsilci: NSObject, UIApplicationDelegate {
     }
 }
 
+/// Ekran kendiliğinden kapanmasın diyenler; biri vazgeçince ötekininki bozulmaz
+enum EkranAcik {
+    private static var isteyen: Set<String> = []
+    static func ayarla(_ kim: String, _ acik: Bool) {
+        if acik { isteyen.insert(kim) } else { isteyen.remove(kim) }
+        if UIApplication.shared.isIdleTimerDisabled == isteyen.isEmpty { UIApplication.shared.isIdleTimerDisabled = !isteyen.isEmpty }
+    }
+}
+
 struct Ana: View {
     @EnvironmentObject private var m: Merkez
     @Environment(\.scenePhase) private var evre
@@ -65,6 +81,7 @@ struct Ana: View {
                         TabView {
                             EkranSekmesi().tabItem { Label("Ekran", systemImage: "display") }
                             SesSekmesi().tabItem { Label("Ses", systemImage: "speaker.wave.2") }
+                            Gezgin(cihaz: .bilgisayar).tabItem { Label("Dosyalar", systemImage: "folder") }
                             PanoSekmesi().tabItem { Label("Pano", systemImage: "music.note.list") }
                             GucSekmesi().tabItem { Label("Güç", systemImage: "power") }
                         }
@@ -77,6 +94,7 @@ struct Ana: View {
         .sheet(isPresented: $ekle) { bagSayfasi.sorular().environmentObject(m) }
         .sheet(isPresented: $liste) { BagliCihazlar(bagli: $bagli).environmentObject(m) }
         .onOpenURL { u in
+            if u.isFileURL { Task { await Aktarim.shared.acildi(u) }; return }  // paylaş menüsünden gelen dosya
             guard let d = Davet(u) else { return m.bildir("Bu kod PC Kumanda'nın değil") }
             let ustte = ekle || liste
             (ekle, liste) = (false, false)
@@ -90,7 +108,7 @@ struct Ana: View {
             if t == .bilgisayar { Konusma.ortak.kapat() }
             m.bildir(t.ad + " bu iPhone'un bağlantısını kesmiş")
         }
-        .task(id: evre) { if evre == .active { await Kesme.bekleyenleriYolla() } }
+        .task(id: evre) { if evre == .active { await Kesme.bekleyenleriYolla(); await Aktarim.shared.bilgisayardanGelenleriAl() } }
         .onChange(of: acik) { _ in m.cihazDegisti() }
         .sorular(!ekle && !liste)
     }

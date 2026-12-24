@@ -10,6 +10,7 @@ import subprocess
 import tempfile
 import threading
 import time
+import deneme_dosya
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 KLASOR = os.path.dirname(os.path.abspath(__file__))
@@ -46,17 +47,38 @@ class S(BaseHTTPRequestHandler):
         self.send_response(kod)
         self.send_header("Content-Type", tur)
         self.send_header("Content-Length", str(len(govde)))
+        for k, v in self.ek.items():
+            self.send_header(k, v)
         self.end_headers()
         self.wfile.write(govde)
+
+    def dosya(self):
+        if self.headers.get("X-Anahtar") != "deneme" or self.headers.get("X-Aktar") != "1":
+            return self.yolla(401, "Bu telefon bağlı değil")
+        c = deneme_dosya.isle(self, self.server.server_port != 8898)
+        if c is None:
+            self.close_connection = True
+            return self.connection.shutdown(2)
+        self.ek = c[2] if len(c) > 2 else {}
+        self.yolla(*c[:2])
+        self.ek = {}
+
+    ek = {}
+    do_PUT = do_DELETE = dosya
 
     def do_GET(self):
         if self.path == "/sifirla":
             acik[:], kapanis[0] = [dict(u) for u in ILK], None
+            deneme_dosya.hazirla()
+            duy[0] = False
             olay.clear(), durum.clear(), ses.update(seviye=35, sessiz=False)
             return self.yolla(200, {})
         if self.path.startswith("/durum/"):
             durum.clear()
             durum[self.path[7:]] = True
+            return self.yolla(200, {})
+        if self.path == "/gelen":  # bilgisayarda Gönder → Telefon denmiş
+            deneme_dosya.bekleyen[:] = [deneme_dosya.KOK + "/gelen.txt"]
             return self.yolla(200, {})
         if self.path == "/haberver":
             return self.yolla(200, {"kod": apple("Oyun kapandı", "Saat 02:50")})
@@ -73,6 +95,8 @@ class S(BaseHTTPRequestHandler):
             return self.yolla(502)
         if self.headers.get("X-Anahtar") != "deneme":
             return self.yolla(401, "Bu telefon bağlı değil")
+        if self.path.startswith("/api/dosya/"):
+            return self.dosya()
         if self.server.server_port != 8898 and not uc.startswith("yayin/"):  # Android
             cevap = {"durum": {"ad": "Deneme Android", "en": 1080, "boy": 2400, "kilitli": "akilitli" in durum, "ekran": True, "dokunma": True, "bildirim": True, "arayan": "Ayşe" if "ariyor" in durum else None, "caliyor": False},
                      "haber": {"haberler": [dict(no=2, uygulama="WhatsApp", baslik="Ayşe", yazi="Yarın geliyor musunuz?", saat="21:40", cevap=True), dict(no=1, uygulama="Outlook", baslik="Teklif", yazi="", saat="21:05")]},
