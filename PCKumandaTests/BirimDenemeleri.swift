@@ -137,7 +137,8 @@ final class BirimDenemeleri: XCTestCase {
         let belgeler = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
         for t in Tur.allCases {
             let s = Sunucu.al(t)
-            let kok = try XCTUnwrap(try await s.liste("").varsayilan)
+            let ilk = try await s.liste("").varsayilan
+            let kok = try XCTUnwrap(ilk)
             let ogeler = try await s.liste(kok).ogeler
             XCTAssertTrue(ogeler.allSatisfy { $0.cihaz == t })
             for a in ["rastgele.bin", "Klasör"] { try? FileManager.default.removeItem(at: belgeler.appendingPathComponent(a)) }
@@ -149,8 +150,9 @@ final class BirimDenemeleri: XCTestCase {
             try ornek(700_001).write(to: yol)
             await Aktarim.shared.dosyalardan([yol], cihaz: t, pcKlasor: kok)
             try await aktarimBitsin()
-            let giden = try XCTUnwrap(try await s.liste(kok).ogeler.first { $0.ad == ad })
-            XCTAssertEqual(try Data(contentsOf: try await s.bakmaIcin(giden)), ornek(700_001))
+            let son = try await s.liste(kok).ogeler
+            let bakilan = try await s.bakmaIcin(try XCTUnwrap(son.first { $0.ad == ad }))
+            XCTAssertEqual(try Data(contentsOf: bakilan), ornek(700_001))
             Aktarim.shared.temizle()
         }
     }
