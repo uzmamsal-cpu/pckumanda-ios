@@ -28,7 +28,7 @@ struct PanoSekmesi: View {
     }
 
     @ViewBuilder private func pano(_ sesler: [String: [String]]) -> some View {
-        let dolu = sesler.filter { !$0.value.isEmpty }.keys.sorted { ($0 != "Favoriler", $0) < ($1 != "Favoriler", $1) }
+        let dolu = sesler.filter { !$0.value.isEmpty }.keys.sorted { $0 == "Favoriler" || $1 != "Favoriler" && $0 < $1 }
         let sekme = dolu.contains(secili) ? secili : dolu.first ?? ""
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {

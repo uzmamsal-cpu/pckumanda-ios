@@ -97,10 +97,20 @@ final class Haberci: NSObject, UNUserNotificationCenterDelegate {
 
     /// 1 saniyelik boş WAV: 8000 Hz, tek kanal, 16 bit
     static let sessizlik: Data = {
-        func b<T: FixedWidthInteger>(_ s: T) -> Data { withUnsafeBytes(of: s.littleEndian) { Data($0) } }
         let boy: UInt32 = 16000
-        return Data("RIFF".utf8) + b(36 + boy) + Data("WAVEfmt ".utf8) + b(UInt32(16)) + b(UInt16(1)) + b(UInt16(1))
-            + b(UInt32(8000)) + b(UInt32(16000)) + b(UInt16(2)) + b(UInt16(16)) + Data("data".utf8) + b(boy) + Data(count: Int(boy))
+        var d = Data()
+        func sayi<T: FixedWidthInteger>(_ s: T) { withUnsafeBytes(of: s.littleEndian) { d.append(contentsOf: $0) } }
+        d.append(contentsOf: "RIFF".utf8)
+        sayi(36 + boy)
+        d.append(contentsOf: "WAVEfmt ".utf8)
+        sayi(UInt32(16))
+        for a in [UInt16(1), 1] { sayi(a) }  // PCM, tek kanal
+        for a in [UInt32(8000), 16000] { sayi(a) }
+        for a in [UInt16(2), 16] { sayi(a) }
+        d.append(contentsOf: "data".utf8)
+        sayi(boy)
+        d.append(Data(count: Int(boy)))
+        return d
     }()
 
     nonisolated func userNotificationCenter(_: UNUserNotificationCenter, willPresent _: UNNotification) async -> UNNotificationPresentationOptions { [.banner, .sound] }

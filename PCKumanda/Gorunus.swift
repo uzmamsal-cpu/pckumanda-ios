@@ -53,7 +53,7 @@ struct KartDugme: ButtonStyle {
 
     private struct Govde: View {
         @Environment(\.isEnabled) var etkin
-        let c: Configuration, b: KartDugme
+        let c: ButtonStyleConfiguration, b: KartDugme
 
         var body: some View {
             c.label.foregroundColor(b.secili ? .white : b.renk).opacity(etkin ? 1 : 0.35)
