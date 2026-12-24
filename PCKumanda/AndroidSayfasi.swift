@@ -136,8 +136,9 @@ struct AndroidEkrani: UIViewRepresentable {
 
         override func layoutSubviews() {
             super.layoutSubviews()
-            let en = min(bounds.width, bounds.height * oran)
-            canli.frame = CGRect(x: (bounds.width - en) / 2, y: (bounds.height - en / oran) / 2, width: en, height: en / oran)
+            let en: CGFloat = min(bounds.width, bounds.height * CGFloat(oran))
+            let boy: CGFloat = en / CGFloat(oran)
+            canli.frame = CGRect(x: (bounds.width - en) / 2, y: (bounds.height - boy) / 2, width: en, height: boy)
         }
 
         private func yer(_ t: UITouch) -> CGPoint {

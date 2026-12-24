@@ -54,6 +54,7 @@ struct BagliCihazlar: View {
                     ForEach(Tur.allCases.filter(bagli.contains)) { t in
                         satir(t.ad, t.simge) {
                             guard await m.sor(t.yonelme + " bağlantı kesilsin mi?", "Yeniden bağlanmak için kod gerekir.", "Kes") else { return }
+                            if t == .bilgisayar { Konusma.ortak.kapat() }
                             Bag.kes(t)
                             Haberci.ortak.kapat(t)
                             bagli.remove(t)

@@ -1,3 +1,4 @@
+import AVFoundation
 import XCTest
 @testable import PCKumanda
 
@@ -68,6 +69,36 @@ final class BirimDenemeleri: XCTestCase {
         }
         XCTAssertTrue(Bag.sakla(Bag(adres: URL(string: "https://127.0.0.1:8900")!, anahtar: "deneme", parmak: String(repeating: "B", count: 43)), .android))
         do { try await Baglanti.iste("durum", nil, .android); XCTFail("sertifika değişince de konuştu") } catch let h as Hata { XCTAssertTrue(h.kopuk) }
+    }
+
+    /// Bilgisayarın paketleri (libopus, 500 Hz) açılır; telefonunki de kendi çözücüsünden geçer
+    func testKonusmaSesi() throws {
+        func ton(_ b: [AVAudioPCMBuffer]) -> (tepe: Float, hz: Int) {
+            let v = b.flatMap { Array(UnsafeBufferPointer(start: $0.floatChannelData![0], count: Int($0.frameLength))) }.suffix(4800)
+            let gecis = zip(v, v.dropFirst()).filter { $0 < 0 && $1 >= 0 }.count
+            return (v.map(abs).max() ?? 0, gecis * 48000 / max(v.count, 1))
+        }
+        let pc = SesYolu()
+        let gelen = ton("eIMQrVaj4dgAAAZ3naPRd64cYO1bKIeyS/eO6oDFp6d1XuTiYT19GfSYSkOR08tf4SxkEeP1REC3bw3okXSo8/t+Iehhogb6m1EMOU7YXbr5QxLsEg/nkSkBgFMVSg== eKp+nz3av0zdoAehqMJQU0U6+ZHs9l8QPJI3qTP9otU85jpYJz19fhGrxMH67zmUAge1eY/JpVPvuBBim781/dexrRw= eJ/6ZuOYl5fzyQ5iXki5LjCc2P9sOKyWY4OajHC6q5lf6eQsnI6cLY1gi6ts83xsOl6EFPhshd1l8vlMv4RVbLS3 eJ/6ZuOYl71JXzQbgTAO9ilwRXf8b5MBlm9H2imfpUAsufbocSnLYwhsAABYji9C2e2yidCURo09cmTsWty4 eJ/6ZuOYl7zDJghQXGynK6VPVWBT4JYrLsIqYAMER4k7Zbe5bC9+9DzzJaDtJUKd7VhF1WxoHTNljIW5z116H1Tk9g== eJ/6ZuOYl7zOmDRkYrITWU2cbn8jN57IdtgGfZIek5sk+rANbFnicK/LxRDql8NiVHCY5lfrIc4etu1ywirFRjc= eJ/6ZuOYl71JkahqAJ3SO+WCBw78i/2om7sgCODF/AZetbBMufCRPSggxXO7/t5E0tgRluTdUhJGT9DgF8pq8zEprq8= eJ/6ZuOYl5fzQgvcDVPAHXA90WajzuNdPhR2qWsg52RpTZjh1IWtVvVx50TzbsyKzcmoI9C0h8OgdnEr1Fv5Nw== eJ/6ZuOYl7zOmCm0lXQKCzweXTZYjnEGbQ/YsbKZMjnF51vAi1WbMUR22ooTnQ+UrBR6mvIRXSvdgcxJa+ztwOjt SJ1ppuOYl7zOxXXQQTcCUhMU0Yh7y0gKNQSAorxsIJhxjkMucwjb8/EJEuWXwD0/3DrA".split(separator: " ").compactMap { pc.cozumle(Data(base64Encoded: String($0))!) })
+        XCTAssertGreaterThan(gelen.tepe, 0.2)
+        XCTAssertEqual(gelen.hz, 500, accuracy: 20)
+        for hiz in [48000.0, 24000, 16000] {  // mikrofonun hızı kulaklığa göre değişir
+            let s = SesYolu(), f = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: hiz, channels: 1, interleaved: false)!
+            var paketler: [Data] = []
+            for n in 0..<40 {
+                let b = AVAudioPCMBuffer(pcmFormat: f, frameCapacity: 512)!
+                b.frameLength = 512
+                for i in 0..<512 { b.floatChannelData![0][i] = 0.3 * sin(Float(n * 512 + i) * 2 * .pi * 500 / Float(hiz)) }
+                paketler += s.kodla(b)
+            }
+            XCTAssertEqual(Double(paketler.count), 40 * 512 / hiz * 50, accuracy: 4, "\(hiz)")
+            XCTAssertLessThan(paketler.map(\.count).max() ?? 9999, 400)
+            let c = ton(paketler.compactMap { s.cozumle($0) })
+            XCTAssertGreaterThan(c.tepe, 0.15, "\(hiz)")
+            XCTAssertEqual(c.hz, 500, accuracy: 20, "\(hiz)")
+        }
+        XCTAssertNil(pc.cozumle(Data()))
+        _ = pc.cozumle(Data([0xFF, 0xFF, 0xFF]))  // bozuk paket çökertmez
     }
 
     func testSifreliBildirim() {

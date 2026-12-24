@@ -56,7 +56,8 @@ struct Ana: View {
         Group {
             if let acik {
                 VStack(spacing: 0) {
-                    ustCubuk(acik)
+                    ustCubuk(acik).overlay(alignment: .trailing) { if bagli.contains(.bilgisayar) { KonusmaDugmesi().padding(.trailing, 12) } }
+                    KonusmaSeridi()
                     if acik == .android {
                         AndroidSayfasi()
                     } else {
@@ -85,6 +86,7 @@ struct Ana: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: Baglanti.dustu).receive(on: RunLoop.main)) { n in
             guard let t = n.object as? Tur, bagli.remove(t) != nil else { return }
+            if t == .bilgisayar { Konusma.ortak.kapat() }
             m.bildir(t.ad + " bu iPhone'un bağlantısını kesmiş")
         }
         .task(id: evre) { if evre == .active { await Kesme.bekleyenleriYolla() } }

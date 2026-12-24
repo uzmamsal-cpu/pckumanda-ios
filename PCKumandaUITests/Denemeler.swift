@@ -291,6 +291,40 @@ final class Denemeler: XCTestCase {
         cek("05-android-bildirimi")
     }
 
+    /// Telefonla konuşma: arka planda da sürer, bitince durur
+    @MainActor func test9Konusma() async throws {
+        app.launch()
+        gor(app.buttons["Bilgisayarda konuş"], 60)
+        app.buttons["Bilgisayarda konuş"].tap()
+        let izin = ana.alerts.buttons.element(boundBy: 1)
+        if izin.waitForExistence(timeout: 8) { izin.tap() }
+        gor(app.staticTexts["Sesini alan: Kanki"], 20)
+        cek("95-konusma")
+        try await gitti(#"["konus/dinle", {}]"#)
+        app.buttons["Telefonda sesi kapat"].tap()
+        try await bekle(1)
+        try await gitti(#"["konus", {"yazi": "sus"}]"#)
+        XCUIDevice.shared.press(.home)
+        try await bekle(3)
+        let once = try await hiz()["konus"]!
+        try await bekle(20)
+        let sonra = try await hiz()["konus"]!
+        print("HIZ arka planda saniyede \((sonra - once) / 20) ses paketi")
+        XCTAssertGreaterThan(sonra - once, 600, "arka planda ses durdu")
+        app.activate()
+        try await sunucu("durum/kopuk")  // hat kopunca kendisi yeniden bağlanır
+        try await bekle(3)
+        try await sunucu("sifirla")
+        gor(app.staticTexts["Sesini alan: Kanki"], 30)
+        app.buttons["Konuşmayı bitir"].tap()
+        try await bekle(2)
+        let bitti = try await hiz()["konus"]!
+        try await bekle(2)
+        let en = try await hiz()["konus"]!
+        XCTAssertEqual(bitti, en, "bitince de ses gidiyor")
+        XCTAssertFalse(app.staticTexts["Sesini alan: Kanki"].exists)
+    }
+
     @MainActor func test9Android() async throws {
         app.launchEnvironment["ANDROID"] = "1"
         app.launch()

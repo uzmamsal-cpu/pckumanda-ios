@@ -18,7 +18,7 @@ ILK = [dict(pid=p, ad=a, pencere=p * 10 + i, baslik=b, adet=k, donuk=d, gb=g, ha
     (2, "Not Defteri", "teklif.txt", 0, 1, True, 0), (3, "Oyun", "Oyun", 0, 1, False, 1.4))]
 KISAYOLLAR = ["Blender", "Google Chrome", "Opera GX Internet Browser", "Ses Değiştirici", "Steam", "TeamSpeak"]
 SESLER = {"Efekt": ["Zil.mp3"], "Favoriler": ["Alkış.mp3", "Davul.mp3", "Uzun adlı bir ses dosyası örneği.mp3"]}
-acik, olay, hiz, durum, ses = [dict(u) for u in ILK], [], {"giden": 0, "son": 0, "buyuk": 0}, {}, {"seviye": 35, "sessiz": False}
+acik, olay, hiz, durum, ses = [dict(u) for u in ILK], [], {"giden": 0, "son": 0, "buyuk": 0, "konus": 0}, {}, {"seviye": 35, "sessiz": False}
 kapanis, son = [None], [""]
 
 
@@ -77,6 +77,8 @@ class S(BaseHTTPRequestHandler):
             return self.yolla(200 if cevap else 404, cevap or "Yok")
         if uc.startswith("yayin/"):
             return self.yayin()
+        if uc.startswith("konus"):
+            return self.konus(uc)
         if "kilitli" in durum and uc.startswith("ekran"):
             return self.yolla(409, "Bilgisayar kilitli ya da yönetici izni soruyor")
         if uc.startswith("ekran/"):
@@ -93,6 +95,35 @@ class S(BaseHTTPRequestHandler):
                  "guc": {"acilis": "1", "bilgisayar": "İşlemci %8 · Bellek %44 · C: 340 GB boş · 5 saattir açık", "kapanis": kapanis[0]},
                  "cihazlar": {"cihazlar": [dict(tur="iphone", ad="iPhone")] + [dict(tur="android", ad="Deneme Android")] * ("ayri" not in durum)}}.get(uc)
         self.yolla(200 if cevap else 404, cevap or "Yok")
+
+    def konus(self, uc):
+        """Telefonla konuşma: gelen ses paketleri sayılır, dosyaya yazılır ve geri yollanır (yankı)"""
+        k = base64.b64encode(hashlib.sha1((self.headers["Sec-WebSocket-Key"] + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").encode()).digest()).decode()
+        self.close_connection = True
+        self.wfile.write(f"HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: {k}\r\n\r\n".encode())
+        olay.append([uc, {}])
+        an = 0
+        try:
+            with open("deneme/konus.bin", "wb") as f:
+                while "kopuk" not in durum:
+                    if time.time() - an > 3:
+                        an, y = time.time(), json.dumps({"alan": ["Kanki"]}).encode()
+                        self.wfile.write(bytes([0x81, len(y)]) + y)
+                    a, n = self.rfile.read(2)
+                    n &= 127
+                    n = struct.unpack(">H", self.rfile.read(2))[0] if n == 126 else n
+                    m, v = self.rfile.read(4), self.rfile.read(n)
+                    v = bytes(x ^ m[i % 4] for i, x in enumerate(v))
+                    if a & 15 == 2:
+                        hiz["konus"] += 1
+                        f.write(struct.pack(">H", n) + v)
+                        self.wfile.write(b"\x82" + (bytes([n]) if n < 126 else b"\x7e" + struct.pack(">H", n)) + v)
+                    elif a & 15 == 1:
+                        olay.append(["konus", {"yazi": v.decode()}])
+                    elif a & 15 == 8:
+                        break
+        except (OSError, ValueError):
+            pass
 
     def yayin(self):
         self.send_response(200)
