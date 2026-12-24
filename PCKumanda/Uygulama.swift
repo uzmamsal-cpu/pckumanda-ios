@@ -1,7 +1,5 @@
 import SwiftUI
 
-let adres = URL(string: "__SUNUCU__")!  // derlenirken gizli ayardan gelir
-
 @main
 struct Uygulama: App {
     @UIApplicationDelegateAdaptor(Temsilci.self) private var temsilci
@@ -38,14 +36,35 @@ final class Temsilci: NSObject, UIApplicationDelegate {
 
 struct Ana: View {
     @EnvironmentObject private var m: Merkez
+    @State private var bagli = Bag.simdiki != nil
 
     var body: some View {
-        TabView {
-            EkranSekmesi().tabItem { Label("Ekran", systemImage: "display") }
-            UygulamaSekmesi().tabItem { Label("Uygulama", systemImage: "square.grid.2x2") }
-            SesSekmesi().tabItem { Label("Ses", systemImage: "speaker.wave.2") }
-            PanoSekmesi().tabItem { Label("Pano", systemImage: "music.note.list") }
-            GucSekmesi().tabItem { Label("Güç", systemImage: "power") }
+        Group {
+            if bagli {
+                TabView {
+                    EkranSekmesi().tabItem { Label("Ekran", systemImage: "display") }
+                    UygulamaSekmesi().tabItem { Label("Uygulama", systemImage: "square.grid.2x2") }
+                    SesSekmesi().tabItem { Label("Ses", systemImage: "speaker.wave.2") }
+                    PanoSekmesi().tabItem { Label("Pano", systemImage: "music.note.list") }
+                    GucSekmesi().tabItem { Label("Güç", systemImage: "power") }
+                }
+            } else {
+                VStack(spacing: 14) {
+                    Image(systemName: "qrcode.viewfinder").font(.system(size: 64)).foregroundColor(.accentColor).accessibilityHidden(true)
+                    Text("Telefonu bağla").font(.title2.bold())
+                    Text("Bilgisayarda “Telefon bağla”yı açın, çıkan kareyi iPhone'un kamerasıyla okutun.")
+                        .multilineTextAlignment(.center).foregroundColor(.secondary)
+                }.padding(32).frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .onOpenURL { u in
+            guard let b = Bag.coz(u) else { return m.bildir("Bu bağlantı geçerli değil") }
+            m.yap {
+                guard await m.sor("Bu bilgisayara bağlanılsın mı?", b.adres.host ?? "", "Bağlan") else { return }
+                try await Bag.bagla(b.adres, b.kod)
+                bagli = true
+                m.bildir("Bağlandı ✓")
+            }
         }
         .overlay(alignment: .bottom) {
             if let y = m.yazi {

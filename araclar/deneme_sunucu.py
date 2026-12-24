@@ -50,6 +50,8 @@ class S(BaseHTTPRequestHandler):
         uc = self.path.replace("/api/", "")
         if "kopuk" in durum or self.headers.get("X-Aktar") != "1":
             return self.yolla(502)
+        if self.headers.get("X-Anahtar") != "deneme":
+            return self.yolla(401, "Bu telefon bağlı değil")
         if uc.startswith("yayin/"):
             return self.yayin()
         if uc.startswith("haber/"):
@@ -101,6 +103,10 @@ class S(BaseHTTPRequestHandler):
         if "kopuk" in durum:
             return self.yolla(502)
         uc, g = self.path.replace("/api/", ""), json.loads(metin)
+        if uc == "esle":
+            return self.yolla(200, {"anahtar": "deneme"}) if g == {"kod": "dogru"} else self.yolla(403, "Kodun süresi geçmiş")
+        if self.headers.get("X-Anahtar") != "deneme":
+            return self.yolla(401, "Bu telefon bağlı değil")
         if uc == "yayin":
             hiz["son"] = g["no"]
             return self.yolla(200, {})

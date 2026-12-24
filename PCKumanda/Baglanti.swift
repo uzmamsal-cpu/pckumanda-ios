@@ -12,9 +12,11 @@ enum Baglanti {
         return URLSession(configuration: a)
     }()
 
-    static func istek(_ uc: String, _ govde: [String: Any]? = nil) throws -> URLRequest {
-        var i = URLRequest(url: adres.appendingPathComponent("api/" + uc))
+    static func istek(_ uc: String, _ govde: [String: Any]? = nil, _ bag: Bag? = Bag.simdiki) throws -> URLRequest {
+        guard let bag else { throw Hata(mesaj: "Telefon bilgisayara bağlı değil") }
+        var i = URLRequest(url: bag.adres.appendingPathComponent("api/" + uc))
         i.setValue("1", forHTTPHeaderField: "X-Aktar")
+        i.setValue(bag.anahtar, forHTTPHeaderField: "X-Anahtar")
         if let govde {
             i.httpMethod = "POST"
             i.httpBody = try JSONSerialization.data(withJSONObject: govde)
@@ -24,8 +26,11 @@ enum Baglanti {
 
     @discardableResult
     static func iste(_ uc: String, _ govde: [String: Any]? = nil) async throws -> Data {
-        let koptu = Hata(mesaj: govde == nil ? "Bilgisayara ulaşılamıyor" : "Bağlantı koptu, işlem yapılmamış olabilir", kopuk: true)
-        let i = try istek(uc, govde)
+        try await gonder(istek(uc, govde))
+    }
+
+    static func gonder(_ i: URLRequest) async throws -> Data {
+        let koptu = Hata(mesaj: i.httpBody == nil ? "Bilgisayara ulaşılamıyor" : "Bağlantı koptu, işlem yapılmamış olabilir", kopuk: true)
         guard let (veri, cevap) = try? await oturum.data(for: i) else {
             if Task.isCancelled { throw CancellationError() }
             throw koptu

@@ -11,8 +11,6 @@ for k in sorted((k for k in d if ".iOS-" in k), key=lambda k: [int(x) for x in k
 xcrun simctl boot "$CIHAZ"; xcrun simctl bootstatus "$CIHAZ" -b
 python3 "${SUNUCU_BETIGI:-araclar/deneme_sunucu.py}" > deneme/sunucu.txt 2>&1 &
 SUNUCU=$!
-grep -q __SUNUCU__ PCKumanda/Uygulama.swift || exit 1
-perl -pi -e 's#__SUNUCU__#http://localhost:8898#' PCKumanda/Uygulama.swift
 for KAC in 1 2; do # sınayıcı bazen hiç açılmıyor (bulut aksaklığı)
   xcodebuild test -project PCKumanda.xcodeproj -scheme PCKumanda -destination "id=$CIHAZ" -derivedDataPath build/sim ${YALNIZ:+-only-testing:$YALNIZ} \
     -resultBundlePath deneme/testler$KAC.xcresult -test-timeouts-enabled YES -default-test-execution-time-allowance 300 \

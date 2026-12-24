@@ -26,8 +26,8 @@ targets:
       properties:
         CFBundleDisplayName: PC Kumanda
         CFBundleDevelopmentRegion: tr
-        CFBundleShortVersionString: "2.0"
-        CFBundleVersion: "6"
+        CFBundleShortVersionString: "2.1"
+        CFBundleVersion: "7"
         LSRequiresIPhoneOS: true
         UILaunchScreen: {}
         UIBackgroundModes: [audio] # bildirim için arka planda açık kalır
@@ -35,6 +35,7 @@ targets:
         NSAppTransportSecurity: {NSAllowsLocalNetworking: true} # yalnız sanal iPhone denemesi (http://localhost) için
         NSPhotoLibraryAddUsageDescription: Ekran görüntüsünü Fotoğraflar'a kaydetmek için.
         ITSAppUsesNonExemptEncryption: false
+        CFBundleURLTypes: [{CFBundleURLName: com.pckumanda.app, CFBundleURLSchemes: [pckumanda]}] # bilgisayardaki kare kod
   PCKumandaTests:
     type: bundle.unit-test
     platform: iOS

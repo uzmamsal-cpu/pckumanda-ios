@@ -1,10 +1,12 @@
 # Mac'te derlenir, sanal iPhone'da uydurma bir sayfayla denenir, imzasız .ipa üretilir.
-# Depo herkese açık: bilgisayarın adresi depoda yazmaz, gizli ayardan gelir; .ipa şifreli yüklenir (içinde adres var).
+# Depo herkese açık. Bilgisayarın adresi ne depoda ne uygulamada vardır: telefona kare kodla gelir (Bag.swift).
 name: iphone
 on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      ipa: {description: "Telefon dosyası da üretilsin", type: boolean, default: false}
 permissions:
   contents: read
 jobs:
@@ -22,14 +24,11 @@ jobs:
       - name: Sanal iPhone'da dene
         run: bash araclar/sanal-deneme.sh
       - name: Telefon için derle (imzasız, şifreli .ipa)
-        env: # gizli ayarları yalnız bu adım görür
-          SUNUCU: ${{ secrets.SUNUCU }}
+        if: inputs.ipa # yalnız elle istenince
+        env: # gizli ayarı yalnız bu adım görür
           IPA_SIFRE: ${{ secrets.IPA_SIFRE }}
         run: |
-          [ -n "$SUNUCU" ] && [ -n "$IPA_SIFRE" ] || { echo "Gizli ayar yok"; exit 1; }
-          git checkout PCKumanda/Uygulama.swift
-          perl -pi -e 's/__SUNUCU__/$ENV{SUNUCU}/' PCKumanda/Uygulama.swift
-          if grep -q __SUNUCU__ PCKumanda/Uygulama.swift; then exit 1; fi
+          [ -n "$IPA_SIFRE" ] || { echo "Gizli ayar yok"; exit 1; }
           xcodebuild -project PCKumanda.xcodeproj -scheme PCKumanda -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/cihaz CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build -quiet
           mkdir -p cikti/Payload
           cp -R build/cihaz/Build/Products/Release-iphoneos/PCKumanda.app cikti/Payload/

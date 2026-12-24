@@ -256,6 +256,28 @@ final class Denemeler: XCTestCase {
         cek("60-cubuk")
     }
 
+    @MainActor func test0KareKodlaBaglanir() async throws {
+        guard #available(iOS 16.4, *) else { return }
+        app.launchEnvironment["BAGSIZ"] = "1"
+        app.launch()
+        gor(app.staticTexts["Telefonu bağla"], 60)
+        cek("00-bagsiz")
+        func ac(_ kod: String) { app.open(URL(string: "pckumanda://bagla?adres=http%3A%2F%2Flocalhost%3A8898&kod=" + kod)!) }
+        ac("yanlis")
+        onayla("Bağlan")
+        gor(app.staticTexts["Kodun süresi geçmiş"])
+        XCTAssertFalse(app.tabBars.firstMatch.exists)
+        ac("dogru")
+        gor(app.alerts.buttons["Bağlan"])
+        cek("01-soru")
+        onayla("Bağlan")
+        gor(ekran1, 30)
+        cek("02-bagli")
+        app.terminate()
+        app.launch()  // anahtar kasada kaldı
+        gor(ekran1, 60)
+    }
+
     @MainActor func test7BildirimArkaPlanda() async throws {
         app.launch()
         sekme("Uygulama")

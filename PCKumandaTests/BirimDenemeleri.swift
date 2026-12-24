@@ -31,6 +31,21 @@ final class BirimDenemeleri: XCTestCase {
         XCTAssertFalse(Duzenler.acikMi("TeamSpeak", ["steam", "google chrome"]))
     }
 
+    func testYalnizTailscaleAdresineBaglanir() {
+        func coz(_ a: String, _ kod: String = "k") -> String? {
+            var c = URLComponents(string: "pckumanda://bagla")!
+            c.queryItems = [URLQueryItem(name: "adres", value: a), URLQueryItem(name: "kod", value: kod)]
+            return Bag.coz(c.url!)?.adres.absoluteString
+        }
+        XCTAssertEqual(coz("https://pc.agim.ts.net:8798"), "https://pc.agim.ts.net:8798")
+        for kotu in ["http://pc.agim.ts.net:8798", "https://kotu.com", "https://pc.ts.net.kotu.com", "https://kotuts.net", "https://pc.ts.net@kotu.com",
+                     "https://a:b@pc.ts.net", "https://kotu.com/?x=.ts.net", "https://pc.ts.net/yol", "file:///x", ""] {
+            XCTAssertNil(coz(kotu), kotu)
+        }
+        XCTAssertNil(coz("https://pc.agim.ts.net:8798", ""))
+        XCTAssertNil(Bag.coz(URL(string: "pckumanda://baska?adres=https%3A%2F%2Fpc.agim.ts.net&kod=k")!))
+    }
+
     @MainActor func testSessizSesCalinabilir() throws {
         XCTAssertEqual(try AVAudioPlayer(data: Haberci.sessizlik).duration, 1, accuracy: 0.01)
     }
