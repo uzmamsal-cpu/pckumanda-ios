@@ -26,7 +26,7 @@ targets:
       properties:
         CFBundleDisplayName: PC Kumanda
         CFBundleDevelopmentRegion: tr
-        CFBundleShortVersionString: "1.1"
+        CFBundleShortVersionString: "2.0"
         CFBundleVersion: "5"
         LSRequiresIPhoneOS: true
         UILaunchScreen: {}

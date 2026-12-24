@@ -1,68 +1,285 @@
 import XCTest
 
+/// Uydurma bilgisayarla (araclar/deneme_sunucu.py) bütün sekmeler
 final class Denemeler: XCTestCase {
     let app = XCUIApplication()
+    let ana = XCUIApplication(bundleIdentifier: "com.apple.springboard")
 
     override func setUp() async throws {
-        continueAfterFailure = false
-        try await sunucu("ac")
+        continueAfterFailure = true
+        try await sunucu("sifirla")
     }
 
-    func sunucu(_ is_: String) async throws {
-        _ = try await URLSession.shared.data(from: URL(string: "http://localhost:8898/\(is_)")!)
+    @discardableResult
+    func sunucu(_ yol: String) async throws -> String {
+        String(decoding: try await URLSession.shared.data(from: URL(string: "http://localhost:8898/" + yol)!).0, as: UTF8.self)
     }
 
-    @MainActor func gor(_ yazi: String, _ sure: TimeInterval = 20) {
-        XCTAssertTrue(app.staticTexts[yazi].waitForExistence(timeout: sure), "\(yazi) görünmedi:\n\(app.debugDescription)")
+    func hiz() async throws -> [String: Int] { try JSONDecoder().decode([String: Int].self, from: Data(try await sunucu("hiz").utf8)) }
+    func bekle(_ s: Double) async throws { try await Task.sleep(nanoseconds: UInt64(s * 1e9)) }
+
+    func gitti(_ parca: String, satir: UInt = #line) async throws {
+        let o = try await sunucu("olay")
+        XCTAssertTrue(o.contains(parca), "\(parca) gelmedi: \(o)", line: satir)
     }
 
     @MainActor func cek(_ ad: String) {
-        let e = XCTAttachment(screenshot: app.screenshot())
+        let e = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         e.name = ad
         e.lifetime = .keepAlways
         add(e)
     }
 
-    @MainActor func testSorularVePaylasma() async throws {
-        app.launch()
-        gor("Deneme sayfası", 60)
-        app.buttons["Sor"].tap()
-        XCTAssertTrue(app.alerts["Kapansın mı?"].waitForExistence(timeout: 10))
-        cek("soru")
-        app.alerts.buttons["Vazgeç"].tap()
-        gor("soru:false")
-        app.buttons["Sor"].tap()
-        app.alerts.buttons["Tamam"].tap()
-        gor("soru:true")
-        app.buttons["Ad"].tap()
-        let kutu = app.alerts.textFields.firstMatch
-        XCTAssertTrue(kutu.waitForExistence(timeout: 10))
-        kutu.typeText("2")
-        app.alerts.buttons["Tamam"].tap()
-        gor("ad:Oyun2")
-        app.buttons["Dışarı"].tap()  // başka siteye gidemez
-        gor("Deneme sayfası")
-        app.buttons["Paylaş"].tap()
-        gor("paylaşılıyor")
-        try await Task.sleep(nanoseconds: 5_000_000_000)
-        cek("paylasma")
+    @MainActor func gor(_ e: XCUIElement, _ sure: TimeInterval = 15, satir: UInt = #line) {
+        XCTAssertTrue(e.waitForExistence(timeout: sure), "yok: \(e)", line: satir)
     }
 
-    @MainActor func testKopukkenSonraYenidenAcilir() async throws {
-        try await sunucu("kapat")
+    @MainActor func sekme(_ ad: String) {
+        gor(app.tabBars.buttons[ad], 60)
+        app.tabBars.buttons[ad].tap()
+    }
+
+    @MainActor func onayla(_ dugme: String, satir: UInt = #line) {
+        gor(app.alerts.buttons[dugme], satir: satir)
+        app.alerts.buttons[dugme].tap()
+    }
+
+    @MainActor var ekran1: XCUIElement { app.buttons["1. ekran, büyütmek için dokun"] }
+
+    @MainActor func test1Ekran() async throws {
         app.launch()
-        gor("Bilgisayara ulaşılamıyor", 60)
-        cek("kopuk")
-        try await sunucu("ac")
-        gor("Deneme sayfası", 90)  // düğmeye basmadan kendisi toparlanır
-        cek("acik")
-        // telefonda saklananlar (hazır düzenler) kapanınca kaybolmaz
-        let onceki = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'açılış:'")).firstMatch.label
-        try await Task.sleep(nanoseconds: 9_000_000_000)  // WebKit saklamayı gecikmeli yazar; bu arada sayfa kendi kendine yenilenmemeli
-        XCTAssertTrue(app.staticTexts[onceki].exists)
+        gor(ekran1, 60)
+        try await bekle(5)
+        cek("10-ekran")
+        let kutu = app.textViews.firstMatch.exists ? app.textViews.firstMatch : app.textFields.firstMatch
+        kutu.tap()
+        kutu.typeText("https://ornek.com/a")
+        cek("11-klavye")
+        app.buttons["Linki aç"].tap()
+        try await bekle(2)
+        try await gitti(#"["link", {"link": "https://ornek.com/a"}]"#)
+        app.buttons["Gönder"].tap()
+        try await bekle(1)
+        cek("12-gonderildi")
+        try await gitti(#"["yazi", {"metin": "https://ornek.com/a"}]"#)
+        app.buttons["Bilgisayarda kopyalananı al"].tap()
+        gor(app.staticTexts["Telefona kopyalandı: panodan gelen"])
+    }
+
+    @MainActor func test2BuyukVideo() async throws {
+        app.launch()
+        gor(ekran1, 60)
+        ekran1.tap()
+        gor(app.buttons["Küçült"])
+        try await bekle(4)
+        let a = try await hiz()
+        cek("20-buyuk")
+        try await bekle(5)
+        let b = try await hiz()
+        cek("21-buyuk")
+        print("HIZ", a, b)
+        XCTAssertGreaterThan(b["son"]! - a["son"]!, 100, "5 saniyede gösterilen kare")
+        XCTAssertLessThan(b["giden"]! - b["son"]!, 15, "geride kalan kare")
+        XCTAssertGreaterThan(app.frame.width, app.frame.height, "yatay açılmadı")
+        let orta = app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.4))
+        orta.doubleTap()
+        try await bekle(2)
+        cek("22-yakin")
+        orta.doubleTap()
+        app.buttons["Öteki ekran"].tap()
+        try await bekle(3)
+        let c = try await hiz()
+        XCTAssertTrue((20...140).contains(c["son"]!), "öteki ekranın yayını başlamadı: \(c)")
+        app.buttons["Kaydet"].tap()
+        let izin = ana.alerts.buttons.element(boundBy: 1)
+        if izin.waitForExistence(timeout: 8) {
+            cek("23-izin")
+            izin.tap()
+        }
+        gor(app.staticTexts["Fotoğraflar'a kaydedildi"], 10)
+        cek("24-kaydedildi")
+        XCUIDevice.shared.press(.home)
+        try await bekle(4)
+        app.activate()
+        try await bekle(4)
+        let g = try await hiz()
+        XCTAssertGreaterThan(g["son"]!, 30, "geri dönünce video sürmüyor")
+        cek("25-geri")
+        app.buttons["Küçült"].tap()
+        gor(ekran1)
+        try await bekle(3)
+        XCTAssertLessThan(app.frame.width, app.frame.height, "dikeye dönmedi")
+        cek("26-kucuk")
+    }
+
+    @MainActor func test3Uygulama() async throws {
+        app.launch()
+        sekme("Uygulama")
+        gor(app.buttons["Not Defteri kapat"])
+        try await bekle(2)
+        cek("30-uygulama")
+        app.buttons["Not Defteri kapat"].tap()
+        onayla("Kapat")
+        gor(app.alerts.buttons["Zorla kapat"])
+        cek("31-zorla")
+        onayla("Zorla kapat")
+        try await bekle(2)
+        XCTAssertFalse(app.buttons["Not Defteri kapat"].exists)
+        app.buttons["Oyun, Oyun"].tap()
+        app.swipeUp()
+        app.buttons["Hazır düzen oluştur"].tap()
+        gor(app.navigationBars["Hazır düzen"])
+        app.buttons["Steam"].firstMatch.tap()
+        app.buttons["TeamSpeak"].firstMatch.tap()
+        cek("32-duzen")
+        app.navigationBars.buttons["Kaydet"].tap()
+        gor(app.buttons["Oyun düzenini aç"])
+        XCUIDevice.shared.appearance = .dark
+        try await bekle(2)
+        cek("33-koyu")
+        XCUIDevice.shared.appearance = .light
+        app.buttons["Oyun düzenini aç"].tap()
+        gor(app.staticTexts["Oyun açıldı"])
+        try await gitti(#"["ac", {"ad": "Steam"}], ["ac", {"ad": "TeamSpeak"}]"#)
+        try await gitti(#"["one", "#)
         app.terminate()
         app.launch()
-        gor("Deneme sayfası")
-        gor("açılış:\(Int(onceki.dropFirst(7))! + 1)")
+        sekme("Uygulama")
+        gor(app.buttons["Oyun düzenini sil"])  // telefonda kalıcı
+        app.buttons["Oyun düzenini sil"].tap()
+        onayla("Sil")
+        try await bekle(1)
+        XCTAssertFalse(app.buttons["Oyun düzenini aç"].exists)
+    }
+
+    @MainActor func kaydir(_ s: XCUIElement) {
+        s.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.5)).press(forDuration: 0.1, thenDragTo: s.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)))
+    }
+
+    @MainActor func test4SesPanoGuc() async throws {
+        app.launch()
+        sekme("Ses")
+        let s = app.sliders["Bilgisayar sesi"]
+        gor(s)
+        try await bekle(1)
+        cek("40-ses")
+        kaydir(s)
+        try await bekle(1)
+        try await gitti(#"["ses", {"ad": null, "seviye": "#)
+        app.buttons["Bilgisayar sessiz"].tap()
+        try await bekle(1)
+        cek("41-sessiz")
+        try await gitti(#""sessiz": true"#)
+        app.buttons["Ses çıkışı"].tap()
+        gor(app.buttons["Monitör"])
+        cek("42-cikis")
+        app.buttons["Monitör"].tap()
+        app.buttons["Oynat ya da durdur"].tap()
+        try await bekle(1)
+        try await gitti(#"["cikis", {"id": "b"}]"#)
+        try await gitti(#"["tus", {"tus": "oynat"}]"#)
+        sekme("Pano")
+        gor(app.buttons["Alkış"])
+        cek("43-pano")
+        app.buttons["Alkış"].tap()
+        app.buttons["Efekt"].tap()
+        gor(app.buttons["Zil"])
+        try await gitti("Alkış.mp3")
+        try await sunucu("durum/panosuz")
+        gor(app.staticTexts["Ses Değiştirici kapalı."])
+        cek("44-pano-kapali")
+        sekme("Güç")
+        gor(app.buttons["Kilitle"])
+        try await bekle(1)
+        cek("45-guc")
+        app.buttons["Yeniden başlat"].tap()
+        gor(app.alerts.firstMatch)
+        cek("46-soru")
+        onayla("Vazgeç")
+        app.buttons["1 saat"].tap()
+        onayla("Kur")
+        gor(app.buttons["Kapanış 23:59 · Vazgeç"])
+        cek("47-sureli")
+        app.buttons["Kapanış 23:59 · Vazgeç"].tap()
+        gor(app.buttons["1 saat"])
+        app.buttons["Kilitle"].tap()
+        try await bekle(1)
+        try await gitti(#"["guc", {"is": "kilitle"}]"#)
+        let o = try await sunucu("olay")
+        XCTAssertFalse(o.contains("yeniden"), "Vazgeç denince de yeniden başlattı")
+    }
+
+    @MainActor func test5KilitliVeKopuk() async throws {
+        try await sunucu("durum/kilitli")
+        app.launch()
+        gor(app.staticTexts["Bilgisayar kilitli ya da yönetici izni soruyor"], 60)
+        cek("50-kilitli")
+        try await sunucu("sifirla")
+        gor(ekran1)
+        ekran1.tap()
+        gor(app.buttons["Küçült"])
+        try await bekle(2)
+        try await sunucu("durum/kopuk")
+        gor(app.staticTexts["Bilgisayara ulaşılamıyor"])
+        cek("51-kopuk-buyuk")
+        app.buttons["Küçült"].tap()
+        sekme("Güç")
+        app.buttons["Kilitle"].tap()
+        gor(app.staticTexts["Bilgisayara ulaşılamıyor"])
+        cek("52-kopuk")
+        try await sunucu("sifirla")
+        try await bekle(6)
+        XCTAssertFalse(app.staticTexts["Bilgisayara ulaşılamıyor"].exists, "bağlantı gelince uyarı kalkmadı")
+        sekme("Ekran")
+        try await bekle(4)
+        let h = try await hiz()
+        XCTAssertGreaterThan(h["son"]!, 30, "bağlantı gelince video başlamadı")
+        cek("53-geri-geldi")
+    }
+
+    @MainActor func test6EskiCevapCubuguGeriAtmaz() async throws {
+        app.launch()
+        sekme("Ses")
+        let s = app.sliders["Bilgisayar sesi"]
+        gor(s)
+        try await sunucu("durum/yavas")
+        try await bekle(4)  // eski düzeyi söyleyecek cevap yolda
+        kaydir(s)
+        for _ in 0..<6 {
+            try await bekle(0.7)
+            XCTAssertFalse(app.staticTexts["35"].exists, "eski düzeye döndü")
+        }
+        cek("60-cubuk")
+    }
+
+    @MainActor func test7BildirimArkaPlanda() async throws {
+        app.launch()
+        sekme("Uygulama")
+        let anahtar = app.switches["Oyun kapanınca bildir"]
+        gor(anahtar)
+        XCTAssertEqual(anahtar.value as? String, "0")
+        let dugme = anahtar.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5))
+        dugme.tap()
+        let izin = ana.alerts.buttons.element(boundBy: 1)
+        if izin.waitForExistence(timeout: 10) {
+            cek("70-izin")
+            izin.tap()
+        }
+        gor(ana.staticTexts["Bildirimler açık"], 10)
+        cek("71-deneme")
+        XCTAssertEqual(anahtar.value as? String, "1")
+        XCUIDevice.shared.press(.home)
+        try await bekle(100)  // iOS'un uygulamayı uyutmasına bol zaman
+        try await sunucu("haberver")
+        gor(ana.staticTexts["Oyun kapandı"], 8)
+        cek("72-arka-planda")
+        app.terminate()
+        app.launch()
+        sekme("Uygulama")
+        gor(anahtar)
+        XCTAssertEqual(anahtar.value as? String, "1", "ayar kalıcı değil")
+        dugme.tap()
+        try await bekle(1)
+        XCTAssertEqual(anahtar.value as? String, "0")
     }
 }

@@ -1,0 +1,72 @@
+import Foundation
+
+struct Hata: Error {
+    let mesaj: String
+    var kopuk = false
+}
+
+enum Baglanti {
+    static let oturum: URLSession = {
+        let a = URLSessionConfiguration.ephemeral
+        a.timeoutIntervalForRequest = 15
+        return URLSession(configuration: a)
+    }()
+
+    static func istek(_ uc: String, _ govde: [String: Any]? = nil) throws -> URLRequest {
+        var i = URLRequest(url: adres.appendingPathComponent("api/" + uc))
+        i.setValue("1", forHTTPHeaderField: "X-Aktar")
+        if let govde {
+            i.httpMethod = "POST"
+            i.httpBody = try JSONSerialization.data(withJSONObject: govde)
+        }
+        return i
+    }
+
+    @discardableResult
+    static func iste(_ uc: String, _ govde: [String: Any]? = nil) async throws -> Data {
+        let koptu = Hata(mesaj: govde == nil ? "Bilgisayara ulaşılamıyor" : "Bağlantı koptu, işlem yapılmamış olabilir", kopuk: true)
+        let i = try istek(uc, govde)
+        guard let (veri, cevap) = try? await oturum.data(for: i) else {
+            if Task.isCancelled { throw CancellationError() }
+            throw koptu
+        }
+        switch (cevap as? HTTPURLResponse)?.statusCode ?? 502 {
+        case 200..<300: return veri
+        case 502: throw koptu  // Tailscale var, bilgisayardaki program cevap vermiyor
+        default: throw Hata(mesaj: String(decoding: veri, as: UTF8.self))
+        }
+    }
+
+    static func al<T: Decodable>(_ uc: String, _ govde: [String: Any]? = nil) async throws -> T {
+        let veri = try await iste(uc, govde)
+        do { return try JSONDecoder().decode(T.self, from: veri) } catch { throw Hata(mesaj: "Bilgisayardan anlaşılmayan cevap geldi") }
+    }
+}
+
+// MARK: bilgisayarın cevapları
+
+struct Ekranlar: Decodable { let ekranlar: [[Double]] }
+struct Metin: Decodable { let metin: String? }
+struct Sonuc: Decodable { let sonuc: String }
+
+struct Uygulamalar: Decodable, Equatable {
+    struct Acik: Decodable, Equatable, Identifiable {
+        let pid: Int, ad: String, pencere: Int, baslik: String, adet: Int, donuk: Bool, gb: Double
+        var id: Int { pencere }
+    }
+    let acik: [Acik], kapanan: [String], kisayollar: [String]
+}
+
+struct Sesler: Decodable, Equatable {
+    struct Duzey: Decodable, Equatable { let seviye: Int, sessiz: Bool }
+    struct Uygulama: Decodable, Equatable, Identifiable {
+        let ad: String, seviye: Int, sessiz: Bool
+        var id: String { ad }
+    }
+    struct Cikis: Decodable, Equatable, Identifiable { let id: String, ad: String, secili: Bool }
+    let calan: String?, ana: Duzey, cikislar: [Cikis], uygulamalar: [Uygulama]
+}
+
+struct Pano: Decodable, Equatable { let sesler: [String: [String]]? }
+struct Guc: Decodable, Equatable { let acilis: String, bilgisayar: String, kapanis: String? }
+struct Program: Decodable { let program: String? }

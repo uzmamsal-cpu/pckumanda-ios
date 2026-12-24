@@ -1,48 +1,127 @@
-"""Sanal iPhone denemesi: gerçek sayfanın kullandığı tarayıcı işlerini sınayan küçük sayfa. /kapat → 502, /ac → yeniden açık."""
-from http.server import BaseHTTPRequestHandler, HTTPServer
+"""Sanal iPhone denemesi için uydurma bilgisayar: hiçbir şey açmaz, kapatmaz; gelen istekleri not eder.
+/sifirla başa döner, /durum/kopuk|kilitli|yavas bozar, /haberver haber yollar, /olay ve /son gelenleri, /hiz videoyu söyler."""
+import json
+import os
+import struct
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-SAYFA = """<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,viewport-fit=cover"><title>Deneme</title>
-<style>body{font:20px -apple-system;padding:calc(20px + env(safe-area-inset-top)) 20px}button{display:block;font:inherit;padding:14px;margin:12px 0}</style>
-<h1>Deneme sayfası</h1>
-<button onclick="yaz('soru:' + confirm('Kapansın mı?\\nİş kaybolabilir.'))">Sor</button>
-<button onclick="yaz('ad:' + prompt('Düzenin adı', 'Oyun'))">Ad</button>
-<button onclick="paylas()">Paylaş</button>
-<button onclick="location='https://example.com/'">Dışarı</button>
-<p id=c>boş</p><p id=y></p>
-<script>
-const yaz = m => c.textContent = m;
-localStorage.kac = +(localStorage.kac || 0) + 1;
-y.textContent = "açılış:" + localStorage.kac;
-const tuval = Object.assign(document.createElement("canvas"), {width: 200, height: 100});
-tuval.getContext("2d").fillRect(0, 0, 200, 100);
-function paylas() { tuval.toBlob(async r => {
-  const d = new File([r], "ekran.jpg", {type: "image/jpeg"});
-  if (!navigator.canShare?.({files: [d]})) return yaz("paylaşma yok");
-  yaz("paylaşılıyor");
-  try { await navigator.share({files: [d]}); yaz("paylaşıldı"); } catch (e) { yaz("paylaşma:" + e.name); }
-}, "image/jpeg"); }
-</script>"""
-acik, son = True, ""
+KLASOR = os.path.dirname(os.path.abspath(__file__))
+ILK = [dict(pid=p, ad=a, pencere=p * 10 + i, baslik=b, adet=k, donuk=d, gb=g) for p, a, b, i, k, d, g in (
+    (1, "Google Chrome", "Uzun bir sayfa başlığı, satıra sığmayacak kadar uzun olsun diye", 0, 2, False, 2.3), (1, "Google Chrome", "Sekme 2", 1, 2, False, 2.3),
+    (2, "Not Defteri", "teklif.txt", 0, 1, True, 0), (3, "Oyun", "Oyun", 0, 1, False, 1.4))]
+KISAYOLLAR = ["Blender", "Google Chrome", "Opera GX Internet Browser", "Ses Değiştirici", "Steam", "TeamSpeak"]
+SESLER = {"Efekt": ["Zil.mp3"], "Favoriler": ["Alkış.mp3", "Davul.mp3", "Uzun adlı bir ses dosyası örneği.mp3"]}
+acik, olay, haber, hiz, durum, ses = list(ILK), [], [], {"giden": 0, "son": 0}, {}, {"seviye": 35, "sessiz": False}
+kapanis, son = [None], [""]
+
+
+def dosya(ad):
+    with open(os.path.join(KLASOR, ad), "rb") as f:
+        return f.read()
 
 
 class S(BaseHTTPRequestHandler):
-    def do_GET(self):
-        global acik
-        if self.path in ("/kapat", "/ac"):
-            acik = self.path == "/ac"
-        govde = (son if self.path == "/son" else SAYFA).encode()
-        self.send_response(200 if acik or self.path == "/kapat" else 502)
-        self.send_header("Content-Type", "text/html; charset=utf-8")
+    def yolla(self, kod, govde=b"", tur="application/json; charset=utf-8"):
+        if isinstance(govde, str):
+            govde, tur = govde.encode(), "text/plain; charset=utf-8"
+        elif not isinstance(govde, bytes):
+            govde = json.dumps(govde, ensure_ascii=False).encode()
+        self.send_response(kod)
+        self.send_header("Content-Type", tur)
         self.send_header("Content-Length", str(len(govde)))
         self.end_headers()
         self.wfile.write(govde)
 
-    def do_POST(self):
-        global son
-        son = f"{self.path} {self.headers.get('X-Aktar')} {self.rfile.read(int(self.headers['Content-Length'])).decode()}"
-        self.send_response(404 if self.path == "/api/yok" else 200)
-        self.send_header("Content-Length", "0")
+    def do_GET(self):
+        if self.path == "/sifirla":
+            acik[:], kapanis[0] = ILK, None
+            olay.clear(), haber.clear(), durum.clear(), ses.update(seviye=35, sessiz=False)
+            return self.yolla(200, {})
+        if self.path.startswith("/durum/"):
+            durum.clear()
+            durum[self.path[7:]] = True
+            return self.yolla(200, {})
+        if self.path == "/haberver":
+            haber.append({"no": int(time.time() * 1000), "baslik": "Oyun kapandı", "yazi": "Saat 02:50"})
+            return self.yolla(200, {})
+        if self.path in ("/olay", "/hiz", "/son"):
+            return self.yolla(200, {"/olay": olay, "/hiz": hiz, "/son": son[0]}[self.path])
+        uc = self.path.replace("/api/", "")
+        if "kopuk" in durum or self.headers.get("X-Aktar") != "1":
+            return self.yolla(502)
+        if uc.startswith("yayin/"):
+            return self.yayin()
+        if uc.startswith("haber/"):
+            return self.haber(int(uc[6:]))
+        if "kilitli" in durum and uc.startswith("ekran"):
+            return self.yolla(409, "Bilgisayar kilitli ya da yönetici izni soruyor")
+        if uc.startswith("ekran/"):
+            return self.yolla(200, dosya("deneme.jpg"), "image/jpeg")
+        if uc.startswith("simge/"):
+            return self.yolla(200, dosya("deneme.png"), "image/png")
+        ana = dict(ses)
+        if "yavas" in durum and uc == "ses":
+            time.sleep(3)
+        cevap = {"ekran": {"ekranlar": [[1920, 1080], [1920, 1080]]}, "uygulama": {"acik": acik, "kapanan": ["Oyun 22:35"], "kisayollar": KISAYOLLAR},
+                 "ses": {"calan": "Parça · Sanatçı", "ana": ana, "cikislar": [dict(id="a", ad="Hoparlör", secili=True), dict(id="b", ad="Monitör", secili=False)],
+                         "uygulamalar": [dict(ad="Google Chrome", seviye=60, sessiz=False), dict(ad="Sistem sesleri", seviye=100, sessiz=True)]},
+                 "pano": {"sesler": None if "panosuz" in durum else SESLER}, "yazi": {"metin": "panodan gelen"}, "bildirim": {"anahtar": "x", "program": "Oyun"},
+                 "guc": {"acilis": "1", "bilgisayar": "İşlemci %8 · Bellek %44 · C: 340 GB boş · 5 saattir açık", "kapanis": kapanis[0]}}.get(uc)
+        self.yolla(200 if cevap else 404, cevap or "Yok")
+
+    def yayin(self):
+        self.send_response(200)
+        self.send_header("Content-Type", "application/octet-stream")
         self.end_headers()
+        video, no = dosya("deneme.video"), 0
+        hiz.update(giden=0, son=0)
+        try:
+            while not {"kopuk", "kilitli"} & set(durum):
+                i = 0
+                while i < len(video):
+                    boy = struct.unpack_from(">I", video, i)[0]
+                    no += 1
+                    hiz["giden"] = no
+                    self.wfile.write(struct.pack(">II", boy, no) + video[i + 4:i + 4 + boy])
+                    i += 4 + boy
+                    time.sleep(1 / 30)
+        except OSError:
+            pass
+
+    def haber(self, son_no):
+        bas = time.time()
+        while son_no and time.time() - bas < 50 and not [h for h in haber if h["no"] > son_no]:
+            time.sleep(0.2)
+        yeni = [h for h in haber if h["no"] > son_no] if son_no else []
+        self.yolla(200, {"haberler": yeni, "son": yeni[-1]["no"] if yeni else son_no or int(time.time() * 1000)})
+
+    def do_POST(self):
+        metin = self.rfile.read(int(self.headers["Content-Length"])).decode()
+        if "kopuk" in durum:
+            return self.yolla(502)
+        uc, g = self.path.replace("/api/", ""), json.loads(metin)
+        if uc == "yayin":
+            hiz["son"] = g["no"]
+            return self.yolla(200, {})
+        son[0] = f"{self.path} {self.headers.get('X-Aktar')} {metin}"
+        olay.append([uc, g])
+        cevap = {}
+        if uc == "yok":
+            return self.yolla(404, "Yok")
+        if uc == "bitir":
+            cevap = {"sonuc": "acik" if g["ad"] == "Not Defteri" and not g["zorla"] else "kapandi"}
+            if cevap["sonuc"] == "kapandi":
+                acik[:] = [u for u in acik if u["pencere"] != g["pencere"]]
+        if uc == "ses" and g["ad"] is None:
+            ses.update({k: v for k, v in g.items() if k != "ad"})
+        if uc == "guc" and g["is"] == "sureli":
+            kapanis[0] = "23:59" if g["dakika"] else None
+            cevap = {"acilis": "1", "bilgisayar": "", "kapanis": kapanis[0]}
+        self.yolla(200, cevap)
+
+    def log_message(self, *a):
+        pass
 
 
-HTTPServer(("127.0.0.1", 8898), S).serve_forever()
+ThreadingHTTPServer(("127.0.0.1", 8898), S).serve_forever()

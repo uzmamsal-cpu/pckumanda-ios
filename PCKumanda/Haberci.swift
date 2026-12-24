@@ -52,9 +52,9 @@ final class Haberci: NSObject, UNUserNotificationCenterDelegate {
     }
 
     private func sor() async {  // bilgisayar haber gelene kadar (en çok 50 sn) cevabı bekletir
-        var istek = URLRequest(url: adres.appendingPathComponent("api/haber/\(ayar.integer(forKey: "son"))"), timeoutInterval: 80)
-        istek.setValue("1", forHTTPHeaderField: "X-Aktar")
-        if let (veri, _) = try? await URLSession.shared.data(for: istek), !Task.isCancelled,
+        guard var istek = try? Baglanti.istek("haber/\(ayar.integer(forKey: "son"))") else { return }
+        istek.timeoutInterval = 80
+        if let (veri, _) = try? await Baglanti.oturum.data(for: istek), !Task.isCancelled,
            let c = try? JSONDecoder().decode(Cevap.self, from: veri) {
             for h in c.haberler { goster(h.baslik, h.yazi) }
             ayar.set(c.son, forKey: "son")

@@ -1,0 +1,37 @@
+import AVFoundation
+import XCTest
+@testable import PCKumanda
+
+final class BirimDenemeleri: XCTestCase {
+    func testVideoBirimleri() {
+        // 4 ve 3 baytlık başlangıç kodları karışık; birimin içinde 0 0 3 geçebilir
+        let d: [UInt8] = [0, 0, 0, 1, 0x67, 9, 0, 0, 3, 1, 0, 0, 0, 1, 0x68, 7, 0, 0, 1, 0x65, 5, 0, 2]
+        XCTAssertEqual(Akis.birimler(d).map { Array(d[$0]) }, [[0x67, 9, 0, 0, 3, 1], [0x68, 7], [0x65, 5, 0, 2]])
+        XCTAssertEqual(Akis.birimler([]).count, 0)
+        XCTAssertEqual(Akis.birimler([0, 0, 1]).count, 0)
+    }
+
+    func testParcaParcaGelenKareler() {
+        let akis: [UInt8] = [0, 0, 0, 3, 0, 0, 0, 1, 10, 11, 12, 0, 0, 0, 1, 0, 0, 1, 0, 20]
+        for boy in 1...akis.count {  // ağ akışı nereden bölerse bölsün
+            var kalan = Data(), cikan: [(no: UInt32, veri: [UInt8])] = []
+            for i in stride(from: 0, to: akis.count, by: boy) {
+                kalan.append(contentsOf: akis[i..<min(i + boy, akis.count)])
+                cikan += Akis.kareler(&kalan)
+            }
+            XCTAssertEqual(cikan.map { $0.no }, [1, 256])
+            XCTAssertEqual(cikan.map { $0.veri }, [[10, 11, 12], [20]])
+            XCTAssertTrue(kalan.isEmpty)
+        }
+    }
+
+    func testAcikProgramTanima() {
+        XCTAssertTrue(Duzenler.acikMi("Opera GX tarayıcı", ["opera gx internet browser"]))
+        XCTAssertTrue(Duzenler.acikMi("Steam", ["steam"]))
+        XCTAssertFalse(Duzenler.acikMi("TeamSpeak", ["steam", "google chrome"]))
+    }
+
+    @MainActor func testSessizSesCalinabilir() throws {
+        XCTAssertEqual(try AVAudioPlayer(data: Haberci.sessizlik).duration, 1, accuracy: 0.01)
+    }
+}

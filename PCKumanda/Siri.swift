@@ -8,11 +8,7 @@ struct Ulasilamadi: Error, CustomLocalizedStringResourceConvertible {
 }
 
 func gonder(_ uc: String, _ govde: [String: String]) async throws {
-    var istek = URLRequest(url: adres.appendingPathComponent("api/" + uc), timeoutInterval: 12)
-    istek.httpMethod = "POST"
-    istek.setValue("1", forHTTPHeaderField: "X-Aktar")
-    istek.httpBody = try JSONEncoder().encode(govde)
-    guard let (_, cevap) = try? await URLSession.shared.data(for: istek), (cevap as? HTTPURLResponse)?.statusCode == 200 else { throw Ulasilamadi() }
+    do { try await Baglanti.iste(uc, govde) } catch { throw Ulasilamadi() }
 }
 
 struct Kilitle: AppIntent {

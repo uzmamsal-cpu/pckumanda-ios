@@ -1,144 +1,70 @@
 import SwiftUI
-import WebKit
 
 let adres = URL(string: "__SUNUCU__")!  // derlenirken gizli ayardan gelir
 
 @main
 struct Uygulama: App {
+    @UIApplicationDelegateAdaptor(Temsilci.self) private var temsilci
+    @StateObject private var merkez = Merkez()
+
     var body: some Scene {
-        WindowGroup { Ekran() }
+        WindowGroup { Ana().environmentObject(merkez) }
     }
 }
 
-struct Ekran: View {
-    @StateObject private var sayfa = Sayfa()
+final class Temsilci: NSObject, UIApplicationDelegate {
+    private static var yonler = UIInterfaceOrientationMask.portrait
+
+    func application(_: UIApplication, didFinishLaunchingWithOptions _: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        Haberci.ortak.hazirla()
+        return true
+    }
+
+    func application(_: UIApplication, supportedInterfaceOrientationsFor _: UIWindow?) -> UIInterfaceOrientationMask { Self.yonler }
+
+    /// Telefonun döndürme kilidi açıkken de çalışır
+    static func cevir(_ y: UIInterfaceOrientationMask) {
+        yonler = y
+        for case let sahne as UIWindowScene in UIApplication.shared.connectedScenes {
+            var d = sahne.keyWindow?.rootViewController
+            while let g = d {
+                g.setNeedsUpdateOfSupportedInterfaceOrientations()
+                d = g.presentedViewController
+            }
+            sahne.requestGeometryUpdate(.iOS(interfaceOrientations: y))
+        }
+    }
+}
+
+struct Ana: View {
+    @EnvironmentObject private var m: Merkez
 
     var body: some View {
-        ZStack {
-            Color(.systemBackground).ignoresSafeArea()
-            Tarayici(gorunum: sayfa.gorunum).ignoresSafeArea().opacity(sayfa.durum == .acik ? 1 : 0)
-                .accessibilityHidden(sayfa.durum != .acik)
-            switch sayfa.durum {
-            case .acik: EmptyView()
-            case .aciliyor: ProgressView()
-            case .kopuk:
-                VStack(spacing: 16) {
-                    Text("Bilgisayara ulaşılamıyor").font(.headline)
-                    Text("Bilgisayar ve telefondaki Tailscale açık olmalı.").foregroundColor(.secondary).multilineTextAlignment(.center)
-                    Button("Yeniden dene") { sayfa.ac() }.buttonStyle(.borderedProminent).controlSize(.large)
-                }.padding(32)
+        TabView {
+            EkranSekmesi().tabItem { Label("Ekran", systemImage: "display") }
+            UygulamaSekmesi().tabItem { Label("Uygulama", systemImage: "square.grid.2x2") }
+            SesSekmesi().tabItem { Label("Ses", systemImage: "speaker.wave.2") }
+            PanoSekmesi().tabItem { Label("Pano", systemImage: "music.note.list") }
+            GucSekmesi().tabItem { Label("Güç", systemImage: "power") }
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if m.kopuk {
+                Text("Bilgisayara ulaşılamıyor").font(.subheadline.weight(.semibold)).foregroundColor(.white)
+                    .frame(maxWidth: .infinity).padding(.vertical, 10).background(Color.red, in: RoundedRectangle(cornerRadius: 12)).padding(.horizontal, 16)
             }
         }
-    }
-}
-
-struct Tarayici: UIViewRepresentable {
-    let gorunum: WKWebView
-    func makeUIView(context: Context) -> WKWebView { gorunum }
-    func updateUIView(_: WKWebView, context: Context) {}
-}
-
-final class Sayfa: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
-    enum Durum { case aciliyor, acik, kopuk }
-    @Published var durum = Durum.aciliyor
-    let gorunum: WKWebView = {
-        let ayar = WKWebViewConfiguration()
-        ayar.applicationNameForUserAgent = "PCKumanda/2"  // sayfa uygulamada açıldığını buradan anlar
-        return WKWebView(frame: .zero, configuration: ayar)
-    }()
-    private var yeniden: Timer?
-
-    override init() {
-        super.init()
-        gorunum.navigationDelegate = self
-        for ad in ["bildirim", "uyanik"] { gorunum.configuration.userContentController.add(self, name: ad) }
-        Haberci.ortak.hazirla()
-        gorunum.uiDelegate = self
-        gorunum.isOpaque = false
-        gorunum.backgroundColor = .clear
-        gorunum.scrollView.contentInsetAdjustmentBehavior = .never  // sayfa çentik payını kendi bırakır
-        NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in
-            if self?.durum == .kopuk { self?.ac() }
-        }
-        ac()
-    }
-
-    func ac(sessiz: Bool = false) {
-        yeniden?.invalidate()
-        if !sessiz { durum = .aciliyor }
-        gorunum.load(URLRequest(url: adres, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15))
-    }
-
-    private func koptu() {  // Tailscale geç bağlanabilir: düğmeye basmadan da toparlansın
-        durum = .kopuk
-        yeniden?.invalidate()
-        yeniden = Timer.scheduledTimer(withTimeInterval: 5, repeats: false) { [weak self] _ in self?.ac(sessiz: true) }
-    }
-
-    // MARK: sayfanın istekleri
-
-    func userContentController(_: WKUserContentController, didReceive m: WKScriptMessage) {
-        if m.name == "uyanik" { return UIApplication.shared.isIdleTimerDisabled = m.body as? Bool ?? false }
-        Task { @MainActor in
-            switch m.body as? String {
-            case "ac": if await !Haberci.ortak.ac() { sor("Bildirim izni kapalı\niPhone Ayarlar → Bildirimler → PC Kumanda", vazgec: false) { _ in } }
-            case "kapat": Haberci.ortak.kapat()
-            default: break
+        .overlay(alignment: .bottom) {
+            if let y = m.yazi {
+                Text(y).multilineTextAlignment(.center).foregroundColor(Color(.systemBackground))
+                    .padding(.horizontal, 18).padding(.vertical, 12).background(Color(.label).opacity(0.92), in: RoundedRectangle(cornerRadius: 18))
+                    .padding(.horizontal, 20).padding(.bottom, 70).allowsHitTesting(false).transition(.move(edge: .bottom).combined(with: .opacity))
             }
-            _ = try? await gorunum.evaluateJavaScript("window.haberDurumu(\(Haberci.ortak.acik)); 0")
         }
-    }
-
-    // MARK: gezinme
-
-    func webView(_: WKWebView, decidePolicyFor a: WKNavigationAction) async -> WKNavigationActionPolicy {
-        let u = a.request.url
-        return u?.scheme == adres.scheme && u?.host == adres.host && u?.port == adres.port ? .allow : .cancel
-    }
-
-    func webView(_: WKWebView, decidePolicyFor c: WKNavigationResponse) async -> WKNavigationResponsePolicy {
-        if let kod = (c.response as? HTTPURLResponse)?.statusCode, kod >= 400 {  // 502: Tailscale var, program kapalı
-            koptu()
-            return .cancel
-        }
-        return .allow
-    }
-
-    func webView(_: WKWebView, didFinish _: WKNavigation!) { durum = .acik }
-
-    func webView(_: WKWebView, didFailProvisionalNavigation _: WKNavigation!, withError hata: Error) {
-        if (hata as NSError).code != NSURLErrorCancelled { koptu() }
-    }
-
-    func webView(_: WKWebView, didFail _: WKNavigation!, withError hata: Error) {
-        if (hata as NSError).code != NSURLErrorCancelled { koptu() }
-    }
-
-    func webViewWebContentProcessDidTerminate(_: WKWebView) { ac() }  // iOS bellek için sayfayı atmış: boş ekran kalmasın
-
-    // MARK: sayfanın soruları (confirm, prompt, alert): iOS bunları uygulamaya bırakır
-
-    private func sor(_ mesaj: String, yazi: String? = nil, vazgec: Bool, cevap: @escaping (String?) -> Void) {
-        var ust = gorunum.window?.rootViewController
-        while let u = ust?.presentedViewController, !u.isBeingDismissed { ust = u }
-        guard let ust else { return cevap(nil) }
-        let satir = mesaj.split(separator: "\n", maxSplits: 1).map(String.init)
-        let kutu = UIAlertController(title: satir.first, message: satir.count > 1 ? satir[1] : nil, preferredStyle: .alert)
-        if let yazi { kutu.addTextField { $0.text = yazi } }
-        if vazgec { kutu.addAction(UIAlertAction(title: "Vazgeç", style: .cancel) { _ in cevap(nil) }) }
-        kutu.addAction(UIAlertAction(title: "Tamam", style: .default) { _ in cevap(kutu.textFields?.first?.text ?? "") })
-        ust.present(kutu, animated: true)
-    }
-
-    func webView(_: WKWebView, runJavaScriptAlertPanelWithMessage m: String, initiatedByFrame _: WKFrameInfo, completionHandler: @escaping () -> Void) {
-        sor(m, vazgec: false) { _ in completionHandler() }
-    }
-
-    func webView(_: WKWebView, runJavaScriptConfirmPanelWithMessage m: String, initiatedByFrame _: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
-        sor(m, vazgec: true) { completionHandler($0 != nil) }
-    }
-
-    func webView(_: WKWebView, runJavaScriptTextInputPanelWithPrompt m: String, defaultText: String?, initiatedByFrame _: WKFrameInfo, completionHandler: @escaping (String?) -> Void) {
-        sor(m, yazi: defaultText ?? "", vazgec: true, cevap: completionHandler)
+        .animation(.spring(response: 0.3, dampingFraction: 0.85), value: m.yazi)
+        .animation(.spring(response: 0.3, dampingFraction: 0.85), value: m.kopuk)
+        .alert(m.soru?.baslik ?? "", isPresented: Binding(get: { m.soru != nil }, set: { _ in }), presenting: m.soru) { s in
+            Button("Vazgeç", role: .cancel) { m.cevapla(false) }
+            Button(s.dugme, role: .destructive) { m.cevapla(true) }
+        } message: { s in Text(s.mesaj) }
     }
 }
