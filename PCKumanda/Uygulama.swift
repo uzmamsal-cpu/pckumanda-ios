@@ -91,10 +91,11 @@ struct Ana: View {
                 bagSayfasi
             }
         }
+        .background(AktarimUyarisi())
         .sheet(isPresented: $ekle) { bagSayfasi.sorular().environmentObject(m) }
         .sheet(isPresented: $liste) { BagliCihazlar(bagli: $bagli).environmentObject(m) }
         .onOpenURL { u in
-            if u.isFileURL { Task { await Aktarim.shared.acildi(u) }; return }  // paylaş menüsünden gelen dosya
+            if u.isFileURL { Task { if let y = await Aktarim.shared.acildi(u) { m.bildir(y) } }; return }  // paylaş menüsünden gelen dosya
             guard let d = Davet(u) else { return m.bildir("Bu kod PC Kumanda'nın değil") }
             let ustte = ekle || liste
             (ekle, liste) = (false, false)

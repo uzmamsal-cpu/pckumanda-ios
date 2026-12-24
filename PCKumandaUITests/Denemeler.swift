@@ -40,6 +40,14 @@ final class Denemeler: XCTestCase {
         return hepsi.last { $0.isHittable } ?? app.buttons[ad]
     }
 
+    /// Açılan menüdeki düğme; yavaş makinede menü yerine oturmadan basılamıyor
+    @MainActor func menudan(_ ad: String, satir: UInt = #line) {
+        let d = app.collectionViews.buttons[ad]
+        gor(d, satir: satir)
+        for _ in 0..<20 where !d.isHittable { Thread.sleep(forTimeInterval: 0.5) }
+        d.tap()
+    }
+
     @MainActor func sekme(_ ad: String) {
         gor(app.tabBars.buttons[ad], 60)
         app.tabBars.buttons[ad].tap()
@@ -125,8 +133,8 @@ final class Denemeler: XCTestCase {
         app.swipeUp()
         app.buttons["Hazır düzen oluştur"].tap()
         gor(app.navigationBars["Hazır düzen"])
-        app.collectionViews.buttons["Steam"].tap()
-        app.collectionViews.buttons["TeamSpeak"].tap()
+        menudan("Steam")
+        menudan("TeamSpeak")
         cek("32-duzen")
         app.navigationBars.buttons["Kaydet"].tap()
         gor(app.buttons["Oyun düzenini aç"])
@@ -300,8 +308,7 @@ final class Denemeler: XCTestCase {
         app.launch()  // sonraki denemeler bilgisayarla başlar
         gor(app.buttons["Cihaz: Android"], 60)
         app.buttons["Cihaz: Android"].tap()
-        gor(app.collectionViews.buttons["Bilgisayar"])
-        app.collectionViews.buttons["Bilgisayar"].tap()
+        menudan("Bilgisayar")
         gor(app.buttons["Cihaz: Bilgisayar"])
     }
 
@@ -346,9 +353,8 @@ final class Denemeler: XCTestCase {
         app.launch()
         gor(app.buttons["Cihaz: Bilgisayar"], 60)
         app.buttons["Cihaz: Bilgisayar"].tap()
-        gor(app.collectionViews.buttons["Android"])
         cek("90-menu")
-        app.collectionViews.buttons["Android"].tap()
+        menudan("Android")
         let e = app.otherElements["Android ekranı"]
         gor(e)
         try await bekle(5)
@@ -377,8 +383,7 @@ final class Denemeler: XCTestCase {
         cek("92-ariyor")
         app.buttons["Reddet"].tap()
         app.buttons["Diğer"].tap()
-        gor(app.collectionViews.buttons["Android'i çaldır"])
-        app.collectionViews.buttons["Android'i çaldır"].tap()
+        menudan("Android'i çaldır")
         try await bekle(1)
         try await sunucu("sifirla")
         sekme("Bildirimler")
@@ -391,7 +396,7 @@ final class Denemeler: XCTestCase {
         try await gitti(#"["cevap", {"no": 2, "metin": "tamam"}]"#)
         cek("93-bildirimler")
         app.buttons["Cihaz: Android"].tap()
-        app.collectionViews.buttons["Bağlı cihazlar"].tap()
+        menudan("Bağlı cihazlar")
         let ikili = app.buttons["Bilgisayar ve Android bağlantısını kes"]
         gor(ikili)
         cek("94-cihazlar")
@@ -445,14 +450,12 @@ final class Denemeler: XCTestCase {
         app.launch()
         gor(app.buttons["Cihaz: Bilgisayar"], 60)
         app.buttons["Cihaz: Bilgisayar"].tap()
-        gor(app.collectionViews.buttons["Android"])
-        app.collectionViews.buttons["Android"].tap()
+        menudan("Android")
         sekme("Dosyalar")
         gor(app.staticTexts["Kamera"])
         cek("100-android-dosyalar")
         app.buttons["Cihaz: Android"].tap()
-        gor(app.collectionViews.buttons["Bilgisayar"])
-        app.collectionViews.buttons["Bilgisayar"].tap()
+        menudan("Bilgisayar")
         gor(app.buttons["Cihaz: Bilgisayar"])
     }
 
@@ -532,7 +535,7 @@ final class Denemeler: XCTestCase {
         app.buttons["Dokununca: Fare"].tap()
         try await bekle(1)
         cek("83-menu")
-        app.collectionViews.buttons["Bak"].tap()  // açılan menüdeki, arkadaki sayfadaki değil
+        menudan("Bak")  // açılan menüdeki, arkadaki sayfadaki değil
         try await bekle(1)
         cek("85-buyuk-dikey")
         app.buttons["Çevir"].tap()

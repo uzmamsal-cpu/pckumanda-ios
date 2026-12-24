@@ -7,7 +7,6 @@ import UniformTypeIdentifiers
 import WebKit
 
 struct Gezgin: View {
-    @ObservedObject private var aktarim = Aktarim.shared
     let cihaz: Tur
     @State private var yol: [String] = []
 
@@ -18,7 +17,15 @@ struct Gezgin: View {
         }
         .environment(\.klasoruAc) { yol.append($0) }
         .safeAreaInset(edge: .bottom, spacing: 0) { AktarimCubugu() }
-        .alert(aktarim.uyari ?? "", isPresented: Binding(get: { aktarim.uyari != nil }, set: { if !$0 { aktarim.uyari = nil } })) {
+    }
+}
+
+/// Aktarım uyarısı hangi sekmede olunursa olunsun görünür; ayrı durur ki ilerleme değiştikçe bütün uygulama yeniden çizilmesin
+struct AktarimUyarisi: View {
+    @ObservedObject private var aktarim = Aktarim.shared
+
+    var body: some View {
+        Color.clear.alert(aktarim.uyari ?? "", isPresented: Binding(get: { aktarim.uyari != nil }, set: { if !$0 { aktarim.uyari = nil } })) {
             Button("Tamam") {}
         }
     }

@@ -415,13 +415,17 @@ final class Aktarim: NSObject, ObservableObject {
     }
 
     /// Başka uygulamadan "PC Kumanda'ya kopyala" (WhatsApp, Mail eki…): bilgisayara, o bağlı değilse Android'e gider.
-    func acildi(_ url: URL) async {
+    /// Döner: kısa haber; olmadıysa nil, nedeni uyarıda.
+    func acildi(_ url: URL) async -> String? {
         let cihaz = Bag.al(.bilgisayar) != nil ? Tur.bilgisayar : .android
         var hedef = UserDefaults.standard.string(forKey: Self.varsayilanAnahtari(cihaz)), neden = ""
         if hedef == nil { do { hedef = try await Sunucu.al(cihaz).liste("").varsayilan } catch { neden = error.localizedDescription } }
         if let hedef { await dosyalardan([url], cihaz: cihaz, pcKlasor: hedef) }
         if url.path.contains("/Inbox/") { try? FileManager.default.removeItem(at: url) } // iOS'un bıraktığı kopya yer tutmasın
-        if hedef == nil { let y = neden + ". Dosyayı yeniden gönderin."; await MainActor.run { uyari = y } }
+        if hedef != nil { return cihaz.yonelme + " gönderiliyor" }
+        let y = neden + ". Dosyayı yeniden gönderin."
+        await MainActor.run { uyari = y }
+        return nil
     }
 
     static func varsayilanAnahtari(_ t: Tur) -> String { "varsayilanKlasor-" + t.rawValue } // ilk ekranın gönderim klasörü

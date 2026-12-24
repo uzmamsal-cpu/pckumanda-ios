@@ -72,7 +72,7 @@ final class Haberci: NSObject, UNUserNotificationCenterDelegate {
                 guard let y = (c as? UNTextInputNotificationResponse)?.userText, let no = c.notification.request.content.userInfo["no"] as? Int else { return }
                 try await Baglanti.iste("cevap", ["no": no, "metin": y], .android)
             } else {
-                try await Baglanti.iste("arama", ["is": ne], .android)
+                try await Baglanti.iste("arama", ["is": ne, "no": c.notification.request.content.userInfo["no"] as? Int ?? 0], .android)
             }
         } catch {
             let i = UNMutableNotificationContent()
