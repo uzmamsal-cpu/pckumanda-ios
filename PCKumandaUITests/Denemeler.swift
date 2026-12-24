@@ -34,6 +34,12 @@ final class Denemeler: XCTestCase {
         XCTAssertTrue(e.waitForExistence(timeout: sure), "yok: \(e)", line: satir)
     }
 
+    /// Tam ekranın arkasında kalan sayfada da aynı adlı düğme var: basılabilen
+    @MainActor func onde(_ ad: String) -> XCUIElement {
+        let hepsi = app.buttons.matching(identifier: ad).allElementsBoundByIndex
+        return hepsi.last { $0.isHittable } ?? app.buttons[ad]
+    }
+
     @MainActor func sekme(_ ad: String) {
         gor(app.tabBars.buttons[ad], 60)
         app.tabBars.buttons[ad].tap()
@@ -86,7 +92,7 @@ final class Denemeler: XCTestCase {
         try await bekle(2)
         cek("22-yakin")
         orta.doubleTap()
-        app.buttons["Öteki ekran"].tap()
+        onde("Öteki ekran").tap()
         try await bekle(3)
         let c = try await hiz()
         XCTAssertTrue((20...140).contains(c["son"]!), "öteki ekranın yayını başlamadı: \(c)")
@@ -356,9 +362,10 @@ final class Denemeler: XCTestCase {
         app.buttons["Büyüt"].tap()
         gor(app.buttons["Küçült"])
         app.buttons["Dokununca: Fare"].tap()
-        gor(app.buttons["Bak"])
+        try await bekle(1)
         cek("83-menu")
-        app.buttons["Bak"].tap()
+        onde("Bak").tap()
+        try await bekle(1)
         app.buttons["Çevir"].tap()
         try await bekle(3)
         XCTAssertLessThan(app.frame.width, app.frame.height, "dikeye dönmedi")
