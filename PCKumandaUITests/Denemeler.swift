@@ -474,12 +474,11 @@ final class Denemeler: XCTestCase {
         anahtar.tap()
         let izin = ana.alerts.buttons.element(boundBy: 1)
         let ilk = ana.staticTexts["Bildirimler açık"]
-        if !ilk.waitForExistence(timeout: 3) {
-            gor(izin)
+        if izin.waitForExistence(timeout: 5) {  // izin önceki denemede verilmişse sorulmaz
             cek("70-izin")
             izin.tap()
-            gor(ilk)
         }
+        gor(ilk, 30)
         cek("71-deneme")
         try await bekle(2)
         XCTAssertEqual(anahtar.value as? String, "Açık")
