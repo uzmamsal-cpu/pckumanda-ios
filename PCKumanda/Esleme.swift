@@ -53,10 +53,16 @@ struct Davet: Equatable {
     func bagla() async throws {
         struct Cevap: Decodable { let anahtar: String }
         Kimlik.bekle(adres, parmak)
-        defer { Kimlik.bekle(nil, nil) }
-        let veri = try await Baglanti.gonder(Baglanti.istek("esle", ["kod": kod, "tur": "iphone", "ad": "iPhone"], Bag(adres: adres, anahtar: "")), tur)
+        let oturum = Baglanti.yeniOturum()  // sertifika yalnız yeni bağlantıda sorulur: açık kalmış eskisi kullanılmasın
+        defer {
+            Kimlik.bekle(nil, nil)
+            oturum.finishTasksAndInvalidate()
+        }
+        let veri = try await Baglanti.gonder(Baglanti.istek("esle", ["kod": kod, "tur": "iphone", "ad": "iPhone"], Bag(adres: adres, anahtar: "")), tur, oturum)
         guard let c = try? JSONDecoder().decode(Cevap.self, from: veri), !c.anahtar.isEmpty else { throw Hata(mesaj: tur.ayrilma + " anlaşılmayan cevap geldi") }
-        guard Bag.sakla(Bag(adres: adres, anahtar: c.anahtar, parmak: Kimlik.gorulen), tur) else { throw Hata(mesaj: "Telefona kaydedilemedi, yeniden deneyin") }
+        let iz = Kimlik.gorulen ?? parmak
+        guard tur == .bilgisayar || iz != nil || adres.scheme == "http" else { throw Hata(mesaj: "Android'in kimliği alınamadı, yeniden deneyin") }
+        guard Bag.sakla(Bag(adres: adres, anahtar: c.anahtar, parmak: iz), tur) else { throw Hata(mesaj: "Telefona kaydedilemedi, yeniden deneyin") }
         Bag.kesildi(tur)
     }
 }

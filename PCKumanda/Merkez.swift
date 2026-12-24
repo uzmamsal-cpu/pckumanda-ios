@@ -14,6 +14,8 @@ final class Merkez: ObservableObject {
     private var sonSoru = Date.distantPast
     private var yaziSaati: Task<Void, Never>?
 
+    func cihazDegisti() { kopuk = false }
+
     func bildir(_ y: String) {
         guard !y.isEmpty else { return }
         yazi = y

@@ -97,6 +97,7 @@ final class Yayin: NSObject, URLSessionDataDelegate {
         bicim = nil
         gosterilen = 0
         bildirilen = 0
+        haberYolda = false
         katman.flush()
         guard let istek = try? Baglanti.istek("yayin/\(uc)/\(kimlik)", nil, Bag.al(tur)) else { return }
         gorev = oturum.dataTask(with: istek)
@@ -114,9 +115,14 @@ final class Yayin: NSObject, URLSessionDataDelegate {
         istek.timeoutInterval = 3
         haberYolda = true
         bildirilen = gosterilen
-        Baglanti.oturum.dataTask(with: istek) { [weak self] _, _, _ in
+        let bu = kimlik
+        Baglanti.oturum.dataTask(with: istek) { [weak self] _, _, hata in
             guard let self else { return }
-            self.kuyruk.async { self.haberYolda = false }
+            self.kuyruk.async {
+                guard self.kimlik == bu else { return }
+                self.haberYolda = false
+                if hata != nil { self.bildirilen = 0 }  // ulaşmadı: yeniden söylenir
+            }
         }.resume()
     }
 
@@ -136,7 +142,11 @@ final class Yayin: NSObject, URLSessionDataDelegate {
 
     func urlSession(_: URLSession, dataTask gorev: URLSessionDataTask, didReceive veri: Data) {
         kalan.append(veri)
-        for k in Akis.kareler(&kalan) where !k.veri.isEmpty {  // boş: Android'in ekranı kıpırdamıyor, bağlantı yaşıyor
+        for k in Akis.kareler(&kalan) {
+            if k.veri.isEmpty {  // Android'in ekranı kıpırdamıyor; "hâlâ bakıyorum" denmezse yayını bitirir
+                bildirilen = 0
+                continue
+            }
             guard goster(k.veri) else {  // çözücü bozuldu: yeni ana kareyle baştan
                 gorev.cancel()
                 return

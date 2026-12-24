@@ -21,6 +21,7 @@ struct Bag: Codable, Equatable {
 
     private static let kilit = NSLock()
     private static var bellek: [String: Bag] = [:]
+    private static let ekte = Bundle.main.bundlePath.hasSuffix(".appex")  // bildirim eki uygulamanın değiştirdiği anahtarı hep yeniden okur
 
     /// "bilgisayar", "android"; kesilmiş ama cihaza henüz söylenememiş bağ: "kes-android"
     private static func yer(_ ad: String) -> [CFString: Any] { [kSecClass: kSecClassGenericPassword, kSecAttrService: "bag", kSecAttrAccount: ad] }
@@ -31,7 +32,7 @@ struct Bag: Codable, Equatable {
     private static func al(_ ad: String) -> Bag? {
         kilit.lock()
         defer { kilit.unlock() }
-        if let b = bellek[ad] { return b }
+        if !ekte, let b = bellek[ad] { return b }
         var c: CFTypeRef?
         guard SecItemCopyMatching(yer(ad).merging([kSecReturnData: true]) { a, _ in a } as CFDictionary, &c) == errSecSuccess, let d = c as? Data else { return nil }
         bellek[ad] = try? JSONDecoder().decode(Bag.self, from: d)

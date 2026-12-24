@@ -49,6 +49,7 @@ struct Ana: View {
     @State private var bagli = Set(Tur.allCases.filter { Bag.al($0) != nil })
     @State private var ekle = false
     @State private var liste = false
+    @State private var baglaniyor = false
 
     private var acik: Tur? { bagli.contains(secili) ? secili : bagli.first }
 
@@ -90,6 +91,7 @@ struct Ana: View {
             m.bildir(t.ad + " bu iPhone'un bağlantısını kesmiş")
         }
         .task(id: evre) { if evre == .active { await Kesme.bekleyenleriYolla() } }
+        .onChange(of: acik) { _ in m.cihazDegisti() }
         .sorular(!ekle && !liste)
     }
 
@@ -114,7 +116,10 @@ struct Ana: View {
 
     /// Kod uygulamanın içinde okutulduysa ya da yazıldıysa sormadan bağlanır; dışarıdan gelen bağlantı hep sorar
     private func bagla(_ d: Davet, elden: Bool = false) {
+        guard !baglaniyor else { return }  // kamera aynı kodu durmadan okur
+        baglaniyor = true
         m.yap {
+            defer { baglaniyor = false }
             let yeni = d.adres.host ?? "", eski = Bag.al(d.tur)?.adres.host
             let baska = eski != nil && eski != yeni  // .ts.net adresi herkes alabilir: gelen bir bağlantı telefonu yabancıya çevirmesin
             if baska || !elden {

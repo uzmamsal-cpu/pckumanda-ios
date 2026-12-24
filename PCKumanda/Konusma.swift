@@ -21,6 +21,8 @@ final class Konusma: ObservableObject {
     private var hat: URLSessionWebSocketTask?
     private var is_: Task<Void, Never>?
     private var izleyiciler: [NSObjectProtocol] = []
+    private var gorusme = false, canlaniyor = false
+    private var sonGelen = Date()
 
     func ac() async throws {
         guard !acik else { return }
@@ -33,12 +35,17 @@ final class Konusma: ObservableObject {
             s.kapat()
             throw Hata(mesaj: "Mikrofon açılamadı, yeniden deneyin")
         }
-        (ses, acik, durum) = (s, true, "Bağlanıyor…")
+        (ses, acik, durum, hata) = (s, true, "Bağlanıyor…", nil)
+        (gorusme, sonGelen) = (false, Date())
         let n = NotificationCenter.default
         izleyiciler = [
             n.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] b in  // telefon çaldı
                 let bitti = b.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt == AVAudioSession.InterruptionType.ended.rawValue
-                Task { @MainActor in if bitti { self?.canlandir() } else { self?.durum = "Ara verildi" } }
+                Task { @MainActor in
+                    self?.gorusme = !bitti
+                    self?.sonGelen = Date()  // uzun görüşmeden sonra konuşma kendiliğinden sürsün
+                    if bitti { self?.canlandir() } else { self?.durum = "Ara verildi" }
+                }
             },
             n.addObserver(forName: .AVAudioEngineConfigurationChange, object: nil, queue: .main) { [weak self] _ in Task { @MainActor in self?.canlandir() } },  // kulaklık takıldı
             n.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: nil, queue: .main) { [weak self] _ in Task { @MainActor in self?.canlandir() } },
@@ -56,16 +63,26 @@ final class Konusma: ObservableObject {
         (is_, hat, ses, izleyiciler) = (nil, nil, nil, [])
     }
 
-    /// Mikrofon durmuşsa yeniden açar; olmazsa uygulama öne gelince bir daha denenir
+    /// Mikrofon durmuşsa yeniden açar (görüşme ya da kulaklık değişimi bitince iPhone birkaç saniye izin vermeyebilir)
     func canlandir() {
-        guard acik, let ses, !ses.calisiyor else { return }
-        do { try ses.ac() } catch { durum = "Mikrofon durdu, uygulamayı açın" }
+        guard acik, !canlaniyor else { return }
+        canlaniyor = true
+        Task {
+            defer { canlaniyor = false }
+            for _ in 0..<5 {
+                guard acik, let ses, !ses.calisiyor else { return }
+                if (try? ses.ac()) != nil { return }
+                durum = "Mikrofon durdu, uygulamayı açın"
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+            }
+        }
     }
 
     private func surdur(_ ses: SesYolu) async {
         while !Task.isCancelled {
             do { try await birKez(ses) } catch let h as Hata { return kapat(h.mesaj) } catch {}  // kopan hat: yeniden
             guard !Task.isCancelled else { return }
+            if Date().timeIntervalSince(sonGelen) > 300 { return kapat("Bilgisayara ulaşılamadı, konuşma bitti") }  // cepte unutulan mikrofon açık kalmasın
             durum = "Bağlanıyor…"
             try? await Task.sleep(nanoseconds: 1_500_000_000)
         }
@@ -94,10 +111,13 @@ final class Konusma: ObservableObject {
         defer { bekci.cancel() }
         do {
             while true {
-                switch try await h.receive() {
+                let gelen = try await h.receive()
+                sonGelen = Date()
+                switch gelen {
                 case .data(let d): ses.cal(d)
                 case .string(let s):
                     ses.gelen += 1
+                    if !ses.calisiyor, !gorusme { canlandir() }
                     struct Alan: Decodable { let alan: [String] }
                     guard ses.calisiyor, let a = try? JSONDecoder().decode(Alan.self, from: Data(s.utf8)).alan else { continue }
                     let y = a.isEmpty ? "Sesini alan program yok" : "Sesini alan: " + a.joined(separator: ", ")
@@ -131,7 +151,7 @@ final class SesYolu: @unchecked Sendable {
     private var kod: AVAudioConverter?
     private let coz = AVAudioConverter(from: SesYolu.opus, to: SesYolu.ham)
     private var hat: URLSessionWebSocketTask?
-    private var yolda = 0, sirada = 0
+    private var yolda = 0, sirada = 0, enAz = 99, sayac = 0
     private let kilit = NSLock()
     private var gelenSayisi = 0
     #if targetEnvironment(simulator)
@@ -252,7 +272,17 @@ final class SesYolu: @unchecked Sendable {
     func cal(_ d: Data) {
         gelen += 1
         sira.async { [self] in
-            guard let p = cozumle(d), let calan, calan.engine?.isRunning == true, sirada < 15 else { return }  // 300 ms'den çok birikmesin
+            guard let p = cozumle(d), let calan, calan.engine?.isRunning == true else { return }
+            if sirada >= 15 {  // takılan hat birden boşaldı: eskisi atılır, 300 ms'den çok gecikilmez
+                calan.stop()
+                calan.play()
+                return
+            }
+            (enAz, sayac) = (min(enAz, sirada), sayac + 1)
+            if sayac >= 100 {  // iki saniyedir hep fazladan bekliyorsa bir paket atlanır: gecikme kalıcı olmasın
+                defer { (enAz, sayac) = (99, 0) }
+                if enAz > 5 { return }
+            }
             if sirada == 0, let bos = AVAudioPCMBuffer(pcmFormat: Self.ham, frameCapacity: 2880) {  // boşaldıysa önce 60 ms pay
                 bos.frameLength = 2880
                 memset(bos.floatChannelData![0], 0, 2880 * 4)

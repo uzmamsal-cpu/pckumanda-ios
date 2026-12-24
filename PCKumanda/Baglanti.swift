@@ -18,11 +18,12 @@ private final class Yonlenmez: NSObject, URLSessionTaskDelegate {
 
 enum Baglanti {
     static let dustu = Notification.Name("bagDustu")  // cihaz bu telefonu artık tanımıyor: kod yeniden okutulmalı. object: Tur
-    static let oturum: URLSession = {
+    static let oturum = yeniOturum()
+    static func yeniOturum() -> URLSession {
         let a = URLSessionConfiguration.ephemeral
         a.timeoutIntervalForRequest = 15
         return URLSession(configuration: a, delegate: Yonlenmez(), delegateQueue: nil)
-    }()
+    }
 
     static func istek(_ uc: String, _ govde: [String: Any]? = nil, _ bag: Bag? = Bag.al(.bilgisayar)) throws -> URLRequest {
         guard let bag else { throw Hata(mesaj: "Bu cihaza bağlı değilsiniz") }
@@ -41,7 +42,7 @@ enum Baglanti {
         try await gonder(istek(uc, govde, Bag.al(tur)), tur)
     }
 
-    static func gonder(_ i: URLRequest, _ tur: Tur = .bilgisayar) async throws -> Data {
+    static func gonder(_ i: URLRequest, _ tur: Tur = .bilgisayar, _ oturum: URLSession = Baglanti.oturum) async throws -> Data {
         let koptu = Hata(mesaj: i.httpBody == nil ? tur.yonelme + " ulaşılamıyor" : "Bağlantı koptu, işlem yapılmamış olabilir", kopuk: true)
         guard let (veri, cevap) = try? await oturum.data(for: i) else {
             if Task.isCancelled { throw CancellationError() }

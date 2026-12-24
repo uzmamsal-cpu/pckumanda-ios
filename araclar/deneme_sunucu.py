@@ -191,7 +191,13 @@ gecici = tempfile.mkdtemp()
 subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "30", "-subj", "/CN=deneme", "-keyout", gecici + "/a", "-out", gecici + "/s"], check=True, capture_output=True)
 with open(gecici + "/s") as f:
     parmak = base64.urlsafe_b64encode(hashlib.sha256(ssl.PEM_cert_to_DER_cert(f.read())).digest()).rstrip(b"=").decode()
-tls = ThreadingHTTPServer(("127.0.0.1", 8900), S)  # Android gibi: sertifikasını kendi yapmış
+
+
+class Android(S):
+    protocol_version = "HTTP/1.1"  # Android bağlantıyı açık tutar
+
+
+tls = ThreadingHTTPServer(("127.0.0.1", 8900), Android)  # Android gibi: sertifikasını kendi yapmış
 b = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
 b.load_cert_chain(gecici + "/s", gecici + "/a")
 tls.socket = b.wrap_socket(tls.socket, server_side=True)

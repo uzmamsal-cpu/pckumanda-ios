@@ -42,15 +42,18 @@ final class Haberci: NSObject, UNUserNotificationCenterDelegate {
         return await withCheckedContinuation { c in
             bekleyen = c
             UIApplication.shared.registerForRemoteNotifications()
-            Task {
-                try? await Task.sleep(nanoseconds: 15_000_000_000)  // internet yoksa Apple hiç cevap vermeyebilir
+            sure = Task {
+                try await Task.sleep(nanoseconds: 15_000_000_000)  // internet yoksa Apple hiç cevap vermeyebilir
                 numaraGeldi(nil)
             }
         }
         #endif
     }
 
+    private var sure: Task<Void, Error>?
+
     func numaraGeldi(_ n: Data?) {
+        sure?.cancel()
         bekleyen?.resume(returning: n.map { $0.map { String(format: "%02x", $0) }.joined() })
         bekleyen = nil
     }
