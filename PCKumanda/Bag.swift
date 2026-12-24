@@ -27,10 +27,11 @@ struct Bag: Codable, Equatable {
         guard let d = try? JSONEncoder().encode(b) else { return false }
         kilit.lock()
         defer { kilit.unlock() }
-        SecItemDelete(yer as CFDictionary)
         // ilk kilit açılışından sonra: Siri ve bildirim ekran kilitliyken de çalışır
         let ek: [CFString: Any] = [kSecValueData: d, kSecAttrAccessible: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]
-        guard SecItemAdd(yer.merging(ek) { a, _ in a } as CFDictionary, nil) == errSecSuccess else { return false }
+        var sonuc = SecItemUpdate(yer as CFDictionary, ek as CFDictionary)  // yazılamazsa eski bağ kalsın diye önce silinmez
+        if sonuc == errSecItemNotFound { sonuc = SecItemAdd(yer.merging(ek) { a, _ in a } as CFDictionary, nil) }
+        guard sonuc == errSecSuccess else { return false }
         bellek = b
         return true
     }

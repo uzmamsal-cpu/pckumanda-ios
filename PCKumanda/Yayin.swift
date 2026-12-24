@@ -58,7 +58,7 @@ final class Yayin: NSObject, URLSessionDataDelegate {
     private var bicim: CMVideoFormatDescription?
     private var kimlik = ""
     private var gosterilen: UInt32 = 0, bildirilen: UInt32 = 0
-    private var haberYolda = false, bitti = false
+    private var haberYolda = false, bitti = false, ara = 1.0
 
     init(_ uc: String, _ katman: AVSampleBufferDisplayLayer) {
         self.uc = uc
@@ -119,8 +119,14 @@ final class Yayin: NSObject, URLSessionDataDelegate {
         }.resume()
     }
 
+    func urlSession(_: URLSession, task _: URLSessionTask, willPerformHTTPRedirection _: HTTPURLResponse, newRequest _: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
+        completionHandler(nil)
+    }
+
     func urlSession(_: URLSession, dataTask _: URLSessionDataTask, didReceive cevap: URLResponse, completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
-        completionHandler((cevap as? HTTPURLResponse)?.statusCode == 200 ? .allow : .cancel)
+        let kod = (cevap as? HTTPURLResponse)?.statusCode
+        ara = kod == 401 || kod == 403 ? 20 : 1  // bu telefon artık bağlı değil: bilgisayarı yormasın
+        completionHandler(kod == 200 ? .allow : .cancel)
     }
 
     func urlSession(_: URLSession, dataTask gorev: URLSessionDataTask, didReceive veri: Data) {
@@ -136,7 +142,7 @@ final class Yayin: NSObject, URLSessionDataDelegate {
 
     func urlSession(_: URLSession, task _: URLSessionTask, didCompleteWithError _: Error?) {
         guard !bitti else { return }
-        kuyruk.asyncAfter(deadline: .now() + 1) { [weak self] in self?.baglan() }
+        kuyruk.asyncAfter(deadline: .now() + ara) { [weak self] in self?.baglan() }
     }
 
     private func goster(_ kare: [UInt8]) -> Bool {

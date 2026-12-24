@@ -276,6 +276,12 @@ final class Denemeler: XCTestCase {
         app.terminate()
         app.launch()  // anahtar kasada kaldı
         gor(ekran1, 60)
+        app.open(URL(string: "pckumanda://bagla?adres=https%3A%2F%2Fkotu.ornek.ts.net&kod=x")!)
+        gor(app.alerts["BAŞKA bir bilgisayar!"])
+        cek("03-baska")
+        onayla("Vazgeç")
+        try await bekle(2)
+        gor(ekran1)
     }
 
     @MainActor func test7BildirimArkaPlanda() async throws {

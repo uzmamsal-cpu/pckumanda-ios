@@ -5,11 +5,18 @@ struct Hata: Error {
     var kopuk = false
 }
 
+/// Anahtar yalnız bağlı bilgisayara gider: yönlendirme izlenmez
+private final class Yonlenmez: NSObject, URLSessionTaskDelegate {
+    func urlSession(_: URLSession, task _: URLSessionTask, willPerformHTTPRedirection _: HTTPURLResponse, newRequest _: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
+        completionHandler(nil)
+    }
+}
+
 enum Baglanti {
     static let oturum: URLSession = {
         let a = URLSessionConfiguration.ephemeral
         a.timeoutIntervalForRequest = 15
-        return URLSession(configuration: a)
+        return URLSession(configuration: a, delegate: Yonlenmez(), delegateQueue: nil)
     }()
 
     static func istek(_ uc: String, _ govde: [String: Any]? = nil, _ bag: Bag? = Bag.simdiki) throws -> URLRequest {

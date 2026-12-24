@@ -60,7 +60,10 @@ struct Ana: View {
         .onOpenURL { u in
             guard let b = Bag.coz(u) else { return m.bildir("Bu bağlantı geçerli değil") }
             m.yap {
-                guard await m.sor("Bu bilgisayara bağlanılsın mı?", b.adres.host ?? "", "Bağlan") else { return }
+                let yeni = b.adres.host ?? "", eski = Bag.simdiki?.adres.host
+                let baska = eski != nil && eski != yeni  // .ts.net adresi herkes alabilir: gelen bir bağlantı telefonu yabancıya çevirmesin
+                guard await m.sor(baska ? "BAŞKA bir bilgisayar!" : "Bu bilgisayara bağlanılsın mı?",
+                                  baska ? "Şimdiki: \(eski!)\nYeni: \(yeni)\n\nKodu kendi bilgisayarınızın ekranından okutmadıysanız Vazgeç'e basın." : yeni, "Bağlan") else { return }
                 try await Bag.bagla(b.adres, b.kod)
                 bagli = true
                 m.bildir("Bağlandı ✓")
