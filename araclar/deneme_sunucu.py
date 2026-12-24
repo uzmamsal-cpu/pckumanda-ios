@@ -61,6 +61,8 @@ class S(BaseHTTPRequestHandler):
             return self.yolla(200, {"kod": apple("Oyun kapandı", "Saat 02:50")})
         if self.path == "/androidhaber":
             return self.yolla(200, {"kod": apple("WhatsApp", "Android'e yeni bildirim geldi", sifreli=SIFRELI, kaynak="android")})
+        if self.path == "/ornek":  # uygulama donduysa nerede beklediği
+            return self.yolla(200, {"kod": subprocess.run(["sample", "PCKumanda", "2", "-file", "deneme/ornek.txt"], stdout=subprocess.DEVNULL).returncode})
         if self.path == "/parmak":
             return self.yolla(200, parmak)
         if self.path in ("/olay", "/hiz", "/son"):

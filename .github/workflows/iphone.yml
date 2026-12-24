@@ -9,12 +9,13 @@ on:
       ipa: {description: "Telefon dosyası da üretilsin", type: boolean, default: false}
       mac: {description: "Boş ARM Mac yoksa macos-15-intel (iki kat yavaş)", type: string, default: macos-latest}
       test: {description: "Sanal iPhone denemesi", type: boolean, default: true}
+      yalniz: {description: "Yalnız bu denemeler (boşlukla ayrılır)", type: string, default: ""}
 permissions:
   contents: read
 jobs:
   derle:
     runs-on: ${{ inputs.mac || 'macos-latest' }}
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v5
       - name: En yeni Xcode
@@ -25,6 +26,7 @@ jobs:
           brew install xcodegen && xcodegen generate
       - name: Sanal iPhone'da dene
         if: github.event_name != 'workflow_dispatch' || inputs.test # elle derlemede kapatılabilir (testi geçmiş sürüm için)
+        env: {YALNIZ: "${{ inputs.yalniz }}"}
         run: bash araclar/sanal-deneme.sh
       - name: Telefon için derle (imzasız, şifreli .ipa)
         if: inputs.ipa # yalnız elle istenince

@@ -21,17 +21,18 @@ final class Konusma: ObservableObject {
     private var hat: URLSessionWebSocketTask?
     private var is_: Task<Void, Never>?
     private var izleyiciler: [NSObjectProtocol] = []
-    private var gorusme = false, canlaniyor = false
+    private var gorusme = false, canlaniyor = false, aciliyor = false
     private var sonGelen = Date()
 
     func ac() async throws {
-        guard !acik else { return }
+        guard !acik, !aciliyor else { return }
+        aciliyor = true
+        defer { aciliyor = false }
         guard await withCheckedContinuation({ c in AVAudioSession.sharedInstance().requestRecordPermission { c.resume(returning: $0) } }) else {
             throw Hata(mesaj: "Mikrofon izni yok: iPhone Ayarlar → PC Kumanda → Mikrofon")
         }
-        guard !acik else { return }
         let s = SesYolu()
-        do { try s.ac() } catch {
+        do { try await s.ac() } catch {
             s.kapat()
             throw Hata(mesaj: "Mikrofon açılamadı, yeniden deneyin")
         }
@@ -71,7 +72,7 @@ final class Konusma: ObservableObject {
             defer { canlaniyor = false }
             for _ in 0..<5 {
                 guard acik, let ses, !ses.calisiyor else { return }
-                if (try? ses.ac()) != nil { return }
+                if (try? await ses.ac()) != nil { return }
                 durum = "Mikrofon durdu, uygulamayı açın"
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
             }
@@ -162,12 +163,27 @@ final class SesYolu: @unchecked Sendable {
         get { kilit.withLock { gelenSayisi } }
         set { kilit.withLock { gelenSayisi = newValue } }
     }
-    var calisiyor: Bool { motor?.isRunning ?? false }
+    var calisiyor: Bool { kilit.withLock { motor }?.isRunning ?? false }
+
+    /// iPhone ses aygıtını açıp kapatırken saniyelerce bekletebilir: arayüz donmasın. Hepsinin ortak sırası: eskisi kapanmadan yenisi açılmaz
+    private static let aygit = DispatchQueue(label: "ses-aygiti", qos: .userInitiated)
+
+    /// Döner: eskisi. Açılırken ve kapanırken boş durur
+    private func degistir(_ m: AVAudioEngine?) -> AVAudioEngine? {
+        kilit.withLock {
+            defer { motor = m }
+            return motor
+        }
+    }
 
     func bagla(_ h: URLSessionWebSocketTask?) { sira.async { (self.hat, self.yolda) = (h, 0) } }
 
-    func ac() throws {
-        motor?.stop()
+    func ac() async throws {
+        try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, Error>) in Self.aygit.async { c.resume(with: Result { try self.kur() }) } }
+    }
+
+    private func kur() throws {
+        degistir(nil)?.stop()
         let o = AVAudioSession.sharedInstance()
         try o.setCategory(.playAndRecord, mode: .voiceChat, options: [.allowBluetooth, .defaultToSpeaker])
         try o.setActive(true)
@@ -208,19 +224,20 @@ final class SesYolu: @unchecked Sendable {
         m.prepare()
         try m.start()
         c.play()
-        motor = m
+        _ = degistir(m)
         sira.async { (self.calan, self.sirada) = (c, 0) }
     }
 
     func kapat() {
-        #if targetEnvironment(simulator)
-        saat?.cancel()
-        #endif
-        motor?.stop()
-        motor = nil
         bagla(nil)
-        sira.async { self.calan = nil }
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        Self.aygit.async { [self] in
+            #if targetEnvironment(simulator)
+            saat?.cancel()
+            #endif
+            degistir(nil)?.stop()
+            sira.async { self.calan = nil }
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        }
     }
 
     private func yolla(_ b: AVAudioPCMBuffer) {

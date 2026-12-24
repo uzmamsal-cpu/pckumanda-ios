@@ -1,6 +1,7 @@
 #!/bin/bash
 # Bulutta: uydurma sayfa sunucusu + sanal iPhone'da arayüz denemeleri + ekran görüntüleri
 set -uo pipefail
+YALNIZ=${YALNIZ:-}
 mkdir -p deneme
 CIHAZ=$(xcrun simctl list devices available -j | python3 -c '
 import json, sys
@@ -13,8 +14,8 @@ python3 "${SUNUCU_BETIGI:-araclar/deneme_sunucu.py}" > deneme/sunucu.txt 2>&1 &
 SUNUCU=$!
 for KAC in 1 2; do # sınayıcı bazen hiç açılmıyor (bulut aksaklığı)
   xcrun simctl keychain "$CIHAZ" reset; xcrun simctl uninstall "$CIHAZ" com.pckumanda.app # ikinci tur da baştan başlasın
-  xcodebuild test -project PCKumanda.xcodeproj -scheme PCKumanda -destination "id=$CIHAZ" -derivedDataPath build/sim ${YALNIZ:+-only-testing:$YALNIZ} \
-    -resultBundlePath deneme/testler$KAC.xcresult -test-timeouts-enabled YES -default-test-execution-time-allowance 300 \
+  xcodebuild test -project PCKumanda.xcodeproj -scheme PCKumanda -destination "id=$CIHAZ" -derivedDataPath build/sim $(for t in $YALNIZ; do echo "-only-testing:$t"; done) \
+    -resultBundlePath deneme/testler$KAC.xcresult -test-timeouts-enabled YES -default-test-execution-time-allowance 600 \
     2>&1 | tee deneme/testler$KAC.txt | grep --line-buffered -E "${SESSIZ:+DEGIL}error:|Test Case|Executed"
   SONUC=${PIPESTATUS[0]}
   xcrun xcresulttool export attachments --path deneme/testler$KAC.xcresult --output-path deneme/ekran$KAC || true

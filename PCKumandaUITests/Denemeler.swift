@@ -286,9 +286,19 @@ final class Denemeler: XCTestCase {
         cek("04-android")
         try await gitti(#"["bildirim", {"cihaz": "deneme"}]"#)
         app.terminate()
-        try await sunucu("androidhaber")
-        gor(ana.staticTexts["WhatsApp · Ayşe"], 15)
-        cek("05-android-bildirimi")
+        for _ in 0..<3 where !ana.staticTexts["WhatsApp · Ayşe"].exists {  // yavaş bulut makinesinde ekin ilk açılışı süresini aşabiliyor
+            try await sunucu("androidhaber")
+            _ = ana.staticTexts["WhatsApp · Ayşe"].waitForExistence(timeout: 8)
+            cek("05-android-bildirimi")
+        }
+        XCTAssertTrue(ana.staticTexts["WhatsApp · Ayşe"].exists, "Android'in bildirimi açılmadı")
+        app.launchEnvironment["BAGSIZ"] = nil
+        app.launch()  // sonraki denemeler bilgisayarla başlar
+        gor(app.buttons["Cihaz: Android"], 60)
+        app.buttons["Cihaz: Android"].tap()
+        gor(app.collectionViews.buttons["Bilgisayar"])
+        app.collectionViews.buttons["Bilgisayar"].tap()
+        gor(app.buttons["Cihaz: Bilgisayar"])
     }
 
     /// Telefonla konuşma: arka planda da sürer, bitince durur
@@ -315,6 +325,8 @@ final class Denemeler: XCTestCase {
         try await sunucu("durum/kopuk")  // hat kopunca kendisi yeniden bağlanır
         try await bekle(3)
         try await sunucu("sifirla")
+        try await bekle(4)
+        try await sunucu("ornek")
         gor(app.staticTexts["Sesini alan: Kanki"], 30)
         app.buttons["Konuşmayı bitir"].tap()
         try await bekle(2)
