@@ -12,6 +12,7 @@ xcrun simctl boot "$CIHAZ"; xcrun simctl bootstatus "$CIHAZ" -b
 python3 "${SUNUCU_BETIGI:-araclar/deneme_sunucu.py}" > deneme/sunucu.txt 2>&1 &
 SUNUCU=$!
 for KAC in 1 2; do # sınayıcı bazen hiç açılmıyor (bulut aksaklığı)
+  xcrun simctl keychain "$CIHAZ" reset; xcrun simctl uninstall "$CIHAZ" com.pckumanda.app # ikinci tur da baştan başlasın
   xcodebuild test -project PCKumanda.xcodeproj -scheme PCKumanda -destination "id=$CIHAZ" -derivedDataPath build/sim ${YALNIZ:+-only-testing:$YALNIZ} \
     -resultBundlePath deneme/testler$KAC.xcresult -test-timeouts-enabled YES -default-test-execution-time-allowance 300 \
     2>&1 | tee deneme/testler$KAC.txt | grep --line-buffered -E "${SESSIZ:+DEGIL}error:|Test Case|Executed"

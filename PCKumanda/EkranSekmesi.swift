@@ -10,30 +10,14 @@ struct EkranSekmesi: View {
     @State private var sira = 0
     @State private var kip = Kip.bak  // saklanmaz: uygulama her açılışta yalnız bakar, yanlışlıkla tıklanmaz
     @State private var gorunur = false
-    @State private var yazi = ""
-    @FocusState private var yaziyor: Bool
 
     var body: some View {
         Sayfa {
             if let engel { Not(engel) }
             UygulamaListesi(etkin: !buyuk)
-            Baslik("Yazı gönder ya da al")
-            TextField("Yazı ya da link", text: $yazi, axis: .vertical).lineLimit(2...6).focused($yaziyor)
-                .padding(14).background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            HStack(spacing: 10) {
-                Button("Gönder") {
-                    yaziyor = false
-                    m.yap { try await Baglanti.iste("yazi", ["metin": yazi]); m.bildir("Gönderildi, bilgisayarda Ctrl+V ile yapıştırın") }
-                }.disabled(sade.isEmpty)
-                Button("Linki aç") {
-                    yaziyor = false
-                    m.yap { try await Baglanti.iste("link", ["link": sade]); m.bildir("Bilgisayarda açılıyor") }
-                }.disabled(!linkMi)
-            }.buttonStyle(KartDugme())
-            Button("Bilgisayarda kopyalananı al") { m.yap { try await kopyalananiAl() } }.buttonStyle(KartDugme())
         }
         .safeAreaInset(edge: .top, spacing: 0) {
-            if engel == nil, !ekranlar.isEmpty, !yaziyor { onizleme }  // klavye açıkken yer kalmıyor
+            if engel == nil, !ekranlar.isEmpty { onizleme }
         }
         .onAppear { gorunur = true }
         .onDisappear { gorunur = false }
@@ -60,19 +44,9 @@ struct EkranSekmesi: View {
         Button(action: is_) { Image(systemName: simge).frame(width: 44, height: 44).contentShape(Rectangle()) }.accessibilityLabel(ad)
     }
 
-    private var sade: String { yazi.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var linkMi: Bool { sade.range(of: #"^https?://\S+$"#, options: [.regularExpression, .caseInsensitive]) != nil }
-
     private func oran(_ i: Int) -> CGFloat {
         guard ekranlar.indices.contains(i), ekranlar[i].count == 2, ekranlar[i][1] > 0 else { return 16 / 9 }
         return CGFloat(ekranlar[i][0] / ekranlar[i][1])
-    }
-
-    private func kopyalananiAl() async throws {
-        let c: Metin = try await Baglanti.al("yazi")
-        guard let metin = c.metin, !metin.isEmpty else { return m.bildir("Bilgisayarda kopyalanmış yazı yok") }
-        UIPasteboard.general.string = metin
-        m.bildir("Telefona kopyalandı: " + metin.prefix(80))
     }
 
     private func tazele() async {
@@ -88,12 +62,12 @@ struct BuyukEkran: View {
     @EnvironmentObject var m: Merkez
     @Environment(\.dismiss) var kapat
     @Environment(\.scenePhase) var evre
+    @Environment(\.verticalSizeClass) var boyutu  // dikte üst köşe saatin yanına denk gelir
     @Binding var sira: Int
     @Binding var kip: Kip
     let oranlar: [CGFloat]
     @State var yazi: String? = nil
     @State var kaydediyor = false
-    @State var dik = false
 
     var body: some View {
         ZStack {
@@ -110,19 +84,16 @@ struct BuyukEkran: View {
                 Menu {
                     Picker("Dokununca", selection: $kip) { ForEach(Kip.allCases, id: \.self) { Label($0.rawValue, systemImage: $0.simge).tag($0) } }
                 } label: { simge(kip.simge) }.accessibilityLabel("Dokununca: " + kip.rawValue)
-                dugme("rotate.right", "Çevir") {
-                    dik.toggle()
-                    Temsilci.cevir(dik ? .portrait : .landscape)
-                }
+                dugme("rotate.right", "Çevir") { Temsilci.cevir(Temsilci.yatay ? .portrait : .landscape) }
                 if oranlar.count > 1 { dugme("rectangle.on.rectangle", "Öteki ekran") { sira = (sira + 1) % oranlar.count } }
                 dugme("square.and.arrow.down", "Kaydet") { kaydet() }.disabled(kaydediyor)
-            }.padding(.vertical, 24).padding(.trailing, 14).frame(maxWidth: .infinity, alignment: .trailing)
+            }.padding(.vertical, boyutu == .compact ? 24 : 64).padding(.trailing, 14).frame(maxWidth: .infinity, alignment: .trailing)
         }
         .ignoresSafeArea()
         .persistentSystemOverlays(.hidden).statusBarHidden()
         .onAppear {
             UIApplication.shared.isIdleTimerDisabled = true  // bakarken telefon kendini kilitlemesin
-            Temsilci.cevir(.landscape)
+            Temsilci.serbest()
         }
         .onDisappear {
             UIApplication.shared.isIdleTimerDisabled = false

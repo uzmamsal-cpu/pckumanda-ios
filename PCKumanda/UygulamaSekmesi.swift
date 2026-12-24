@@ -128,9 +128,9 @@ struct UygulamaListesi: View {
     }
 
     private func haberSec(_ u: Uygulamalar.Acik, _ ac: Bool) async throws {
-        if ac, !Haberci.ortak.acik, await !Haberci.ortak.ac() { return m.bildir("İzin yok: iPhone Ayarlar → Bildirimler → PC Kumanda") }
+        if ac, !Haberci.ortak.acik { try await Haberci.ortak.ac() }
         let c: Kalan = try await Baglanti.al("haberli", ["pid": u.pid, "ac": ac])
-        if c.kalan == 0 { Haberci.ortak.kapat() }  // boşuna arka planda çalışıp pil harcamasın
+        if c.kalan == 0 { Haberci.ortak.kapat() }
         m.bildir(ac ? u.ad + " kapanınca bildirim gelecek" : u.ad + " bildirimi kapandı")
         await tazele()
     }

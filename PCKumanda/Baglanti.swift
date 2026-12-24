@@ -13,6 +13,7 @@ private final class Yonlenmez: NSObject, URLSessionTaskDelegate {
 }
 
 enum Baglanti {
+    static let dustu = Notification.Name("bagDustu")  // başka telefon bağlandı: kare kod yeniden okutulmalı
     static let oturum: URLSession = {
         let a = URLSessionConfiguration.ephemeral
         a.timeoutIntervalForRequest = 15
@@ -45,6 +46,9 @@ enum Baglanti {
         switch (cevap as? HTTPURLResponse)?.statusCode ?? 502 {
         case 200..<300: return veri
         case 502: throw koptu  // Tailscale var, bilgisayardaki program cevap vermiyor
+        case 401:
+            if i.value(forHTTPHeaderField: "X-Anahtar") == Bag.simdiki?.anahtar { NotificationCenter.default.post(name: dustu, object: nil) }  // eski anahtarla yoldaki istek sayılmaz
+            throw Hata(mesaj: "Telefon bilgisayara bağlı değil")
         default: throw Hata(mesaj: String(decoding: veri, as: UTF8.self))
         }
     }
@@ -58,7 +62,6 @@ enum Baglanti {
 // MARK: bilgisayarın cevapları
 
 struct Ekranlar: Decodable { let ekranlar: [[Double]] }
-struct Metin: Decodable { let metin: String? }
 struct Sonuc: Decodable { let sonuc: String }
 
 struct Uygulamalar: Decodable, Equatable {

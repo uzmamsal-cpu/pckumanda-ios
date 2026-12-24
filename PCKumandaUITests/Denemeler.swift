@@ -57,19 +57,6 @@ final class Denemeler: XCTestCase {
         gor(ekran1, 60)
         try await bekle(5)
         cek("10-ekran")
-        let kutu = app.textViews.firstMatch.exists ? app.textViews.firstMatch : app.textFields.firstMatch
-        kutu.tap()
-        kutu.typeText("https://ornek.com/a")
-        cek("11-klavye")
-        app.buttons["Linki aç"].tap()
-        try await bekle(2)
-        try await gitti(#"["link", {"link": "https://ornek.com/a"}]"#)
-        app.buttons["Gönder"].tap()
-        try await bekle(1)
-        cek("12-gonderildi")
-        try await gitti(#"["yazi", {"metin": "https://ornek.com/a"}]"#)
-        app.buttons["Bilgisayarda kopyalananı al"].tap()
-        gor(app.staticTexts["Telefona kopyalandı: panodan gelen"])
     }
 
     @MainActor func test2BuyukVideo() async throws {
@@ -77,6 +64,8 @@ final class Denemeler: XCTestCase {
         gor(ekran1, 60)
         ekran1.tap()
         gor(app.buttons["Küçült"])
+        XCTAssertLessThan(app.frame.width, app.frame.height, "kendiliğinden yan döndü")
+        app.buttons["Çevir"].tap()
         try await bekle(4)
         let a = try await hiz()
         cek("20-buyuk")
@@ -86,7 +75,7 @@ final class Denemeler: XCTestCase {
         print("HIZ", a, b)
         XCTAssertGreaterThan(b["son"]! - a["son"]!, 100, "5 saniyede gösterilen kare")
         XCTAssertLessThan(b["giden"]! - b["son"]!, 15, "geride kalan kare")
-        XCTAssertGreaterThan(app.frame.width, app.frame.height, "yatay açılmadı")
+        XCTAssertGreaterThan(app.frame.width, app.frame.height, "yan dönmedi")
         let orta = app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.4))
         orta.doubleTap()
         try await bekle(2)
@@ -265,6 +254,8 @@ final class Denemeler: XCTestCase {
         app.launchEnvironment["BAGSIZ"] = "1"
         app.launch()
         gor(app.staticTexts["Telefonu bağla"], 60)
+        let izin = ana.alerts.buttons.element(boundBy: 1)
+        if izin.waitForExistence(timeout: 5) { izin.tap() }  // kamera
         cek("00-bagsiz")
         func ac(_ kod: String) { app.open(URL(string: "pckumanda://bagla?adres=http%3A%2F%2Flocalhost%3A8898&kod=" + kod)!) }
         ac("yanlis")
@@ -288,7 +279,7 @@ final class Denemeler: XCTestCase {
         gor(ekran1)
     }
 
-    @MainActor func test7BildirimArkaPlanda() async throws {
+    @MainActor func test7BildirimUygulamaKapaliyken() async throws {
         app.launch()
         let anahtar = app.buttons["Oyun kapanınca bildir"]
         gor(anahtar, 60)
@@ -306,12 +297,12 @@ final class Denemeler: XCTestCase {
         try await bekle(2)
         XCTAssertEqual(anahtar.value as? String, "Açık")
         try await gitti(#"["haberli", {"ac": true, "pid": 3}]"#)
-        XCUIDevice.shared.press(.home)
-        try await bekle(100)  // iOS'un uygulamayı uyutmasına bol zaman
-        try await sunucu("haberver")
-        gor(ana.staticTexts["Oyun kapandı"], 8)
-        cek("72-arka-planda")
+        try await gitti(#"["bildirim", {"cihaz": "deneme"}]"#)
         app.terminate()
+        try await bekle(8)  // önceki bildirim ekrandan çekilsin
+        try await sunucu("haberver")
+        gor(ana.staticTexts["Oyun kapandı"], 10)
+        cek("72-kapaliyken")
         app.launch()
         gor(anahtar)
         XCTAssertEqual(anahtar.value as? String, "Açık", "ayar kalıcı değil")
@@ -366,10 +357,11 @@ final class Denemeler: XCTestCase {
         cek("83-menu")
         onde("Bak").tap()
         try await bekle(1)
+        cek("85-buyuk-dikey")
         app.buttons["Çevir"].tap()
         try await bekle(3)
-        XCTAssertLessThan(app.frame.width, app.frame.height, "dikeye dönmedi")
-        cek("84-buyuk-dikey")
+        XCTAssertGreaterThan(app.frame.width, app.frame.height)
+        cek("84-buyuk-yatay")
         app.buttons["Küçült"].tap()
         gor(ekran1)
     }

@@ -3,6 +3,7 @@
 import json
 import os
 import struct
+import subprocess
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -12,13 +13,19 @@ ILK = [dict(pid=p, ad=a, pencere=p * 10 + i, baslik=b, adet=k, donuk=d, gb=g, ha
     (2, "Not Defteri", "teklif.txt", 0, 1, True, 0), (3, "Oyun", "Oyun", 0, 1, False, 1.4))]
 KISAYOLLAR = ["Blender", "Google Chrome", "Opera GX Internet Browser", "Ses Değiştirici", "Steam", "TeamSpeak"]
 SESLER = {"Efekt": ["Zil.mp3"], "Favoriler": ["Alkış.mp3", "Davul.mp3", "Uzun adlı bir ses dosyası örneği.mp3"]}
-acik, olay, haber, hiz, durum, ses = [dict(u) for u in ILK], [], [], {"giden": 0, "son": 0, "buyuk": 0}, {}, {"seviye": 35, "sessiz": False}
+acik, olay, hiz, durum, ses = [dict(u) for u in ILK], [], {"giden": 0, "son": 0, "buyuk": 0}, {}, {"seviye": 35, "sessiz": False}
 kapanis, son = [None], [""]
 
 
 def dosya(ad):
     with open(os.path.join(KLASOR, ad), "rb") as f:
         return f.read()
+
+
+def apple(baslik, yazi):
+    """Apple'ın bildirimi yerine: aynı yük sanal iPhone'a doğrudan verilir"""
+    yuk = json.dumps({"aps": {"alert": {"title": baslik, "body": yazi}, "sound": "default"}})
+    return subprocess.run(["xcrun", "simctl", "push", "booted", "com.pckumanda.app", "-"], input=yuk, text=True).returncode
 
 
 class S(BaseHTTPRequestHandler):
@@ -36,15 +43,14 @@ class S(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/sifirla":
             acik[:], kapanis[0] = [dict(u) for u in ILK], None
-            olay.clear(), haber.clear(), durum.clear(), ses.update(seviye=35, sessiz=False)
+            olay.clear(), durum.clear(), ses.update(seviye=35, sessiz=False)
             return self.yolla(200, {})
         if self.path.startswith("/durum/"):
             durum.clear()
             durum[self.path[7:]] = True
             return self.yolla(200, {})
         if self.path == "/haberver":
-            haber.append({"no": int(time.time() * 1000), "baslik": "Oyun kapandı", "yazi": "Saat 02:50"})
-            return self.yolla(200, {})
+            return self.yolla(200, {"kod": apple("Oyun kapandı", "Saat 02:50")})
         if self.path in ("/olay", "/hiz", "/son"):
             return self.yolla(200, {"/olay": olay, "/hiz": hiz, "/son": son[0]}[self.path])
         uc = self.path.replace("/api/", "")
@@ -54,8 +60,6 @@ class S(BaseHTTPRequestHandler):
             return self.yolla(401, "Bu telefon bağlı değil")
         if uc.startswith("yayin/"):
             return self.yayin()
-        if uc.startswith("haber/"):
-            return self.haber(int(uc[6:]))
         if "kilitli" in durum and uc.startswith("ekran"):
             return self.yolla(409, "Bilgisayar kilitli ya da yönetici izni soruyor")
         if uc.startswith("ekran/"):
@@ -68,7 +72,7 @@ class S(BaseHTTPRequestHandler):
         cevap = {"ekran": {"ekranlar": [[1920, 1080], [1920, 1080]]}, "uygulama": {"acik": acik, "kapanan": ["Oyun 22:35"], "kisayollar": KISAYOLLAR},
                  "ses": {"calan": "Parça · Sanatçı", "ana": ana, "cikislar": [dict(id="a", ad="Hoparlör", secili=True), dict(id="b", ad="Monitör", secili=False)],
                          "uygulamalar": [dict(ad="Google Chrome", seviye=60, sessiz=False), dict(ad="Sistem sesleri", seviye=100, sessiz=True)]},
-                 "pano": {"sesler": None if "panosuz" in durum else SESLER}, "yazi": {"metin": "panodan gelen"}, 
+                 "pano": {"sesler": None if "panosuz" in durum else SESLER}, 
                  "guc": {"acilis": "1", "bilgisayar": "İşlemci %8 · Bellek %44 · C: 340 GB boş · 5 saattir açık", "kapanis": kapanis[0]}}.get(uc)
         self.yolla(200 if cevap else 404, cevap or "Yok")
 
@@ -90,13 +94,6 @@ class S(BaseHTTPRequestHandler):
                     time.sleep(max(0, bas + no / 30 - time.time()))  # bulutta kısa uykular uzuyor: saate göre
         except OSError:
             pass
-
-    def haber(self, son_no):
-        bas = time.time()
-        while son_no and time.time() - bas < 50 and not [h for h in haber if h["no"] > son_no]:
-            time.sleep(0.2)
-        yeni = [h for h in haber if h["no"] > son_no] if son_no else []
-        self.yolla(200, {"haberler": yeni, "son": yeni[-1]["no"] if yeni else son_no or int(time.time() * 1000)})
 
     def do_POST(self):
         metin = self.rfile.read(int(self.headers["Content-Length"])).decode()
@@ -120,6 +117,8 @@ class S(BaseHTTPRequestHandler):
                 if u["pid"] == g["pid"]:
                     u["haber"] = g["ac"]
             cevap = {"kalan": sum(u["haber"] for u in acik)}
+        if uc == "bildirim":
+            apple("Bildirimler açık", "Uygulama kapalıyken de haber gelir")
         if uc == "fare":
             cevap = {"x": 0.5, "y": 0.5}
         if uc == "bitir":

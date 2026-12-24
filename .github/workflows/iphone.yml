@@ -7,13 +7,14 @@ on:
   workflow_dispatch:
     inputs:
       ipa: {description: "Telefon dosyası da üretilsin", type: boolean, default: false}
+      mac: {description: "Boş ARM Mac yoksa macos-15-intel (iki kat yavaş)", type: string, default: macos-latest}
       test: {description: "Sanal iPhone denemesi", type: boolean, default: true}
 permissions:
   contents: read
 jobs:
   derle:
-    runs-on: macos-latest # kuyrukta 15 dk'da iptal olursa yeniden başlatılır; Intel iki kat yavaş
-    timeout-minutes: 45
+    runs-on: ${{ inputs.mac || 'macos-latest' }}
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
       - name: En yeni Xcode

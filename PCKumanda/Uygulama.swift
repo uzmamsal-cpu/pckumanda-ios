@@ -20,6 +20,14 @@ final class Temsilci: NSObject, UIApplicationDelegate {
 
     func application(_: UIApplication, supportedInterfaceOrientationsFor _: UIWindow?) -> UIInterfaceOrientationMask { Self.yonler }
 
+    func application(_: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken n: Data) { Haberci.ortak.numaraGeldi(n) }
+    func application(_: UIApplication, didFailToRegisterForRemoteNotificationsWithError _: Error) { Haberci.ortak.numaraGeldi(nil) }
+
+    static var yatay: Bool { UIApplication.shared.connectedScenes.contains { ($0 as? UIWindowScene)?.interfaceOrientation.isLandscape == true } }
+
+    /// Büyük ekran telefonun tutuluşuna uyar, kendiliğinden yan dönmez
+    static func serbest() { yonler = .allButUpsideDown }
+
     /// Telefonun döndürme kilidi açıkken de çalışır
     static func cevir(_ y: UIInterfaceOrientationMask) {
         yonler = y
@@ -48,26 +56,11 @@ struct Ana: View {
                     GucSekmesi().tabItem { Label("Güç", systemImage: "power") }
                 }
             } else {
-                VStack(spacing: 14) {
-                    Image(systemName: "qrcode.viewfinder").font(.system(size: 64)).foregroundColor(.accentColor).accessibilityHidden(true)
-                    Text("Telefonu bağla").font(.title2.bold())
-                    Text("Bilgisayarda “Telefon bağla”yı açın, çıkan kareyi iPhone'un kamerasıyla okutun.")
-                        .multilineTextAlignment(.center).foregroundColor(.secondary)
-                }.padding(32).frame(maxWidth: .infinity, maxHeight: .infinity)
+                BagSayfasi { bagla($0, kameradan: true) }
             }
         }
-        .onOpenURL { u in
-            guard let b = Bag.coz(u) else { return m.bildir("Bu bağlantı geçerli değil") }
-            m.yap {
-                let yeni = b.adres.host ?? "", eski = Bag.simdiki?.adres.host
-                let baska = eski != nil && eski != yeni  // .ts.net adresi herkes alabilir: gelen bir bağlantı telefonu yabancıya çevirmesin
-                guard await m.sor(baska ? "BAŞKA bir bilgisayar!" : "Bu bilgisayara bağlanılsın mı?",
-                                  baska ? "Şimdiki: \(eski!)\nYeni: \(yeni)\n\nKodu kendi bilgisayarınızın ekranından okutmadıysanız Vazgeç'e basın." : yeni, "Bağlan") else { return }
-                try await Bag.bagla(b.adres, b.kod)
-                bagli = true
-                m.bildir("Bağlandı ✓")
-            }
-        }
+        .onOpenURL { bagla($0) }
+        .onReceive(NotificationCenter.default.publisher(for: Baglanti.dustu).receive(on: RunLoop.main)) { _ in bagli = false }
         .overlay(alignment: .bottom) {
             if let y = m.yazi {
                 Text(y).multilineTextAlignment(.center).foregroundColor(Color(.systemBackground))
@@ -80,5 +73,22 @@ struct Ana: View {
             Button("Vazgeç", role: .cancel) { m.cevapla(false) }
             Button(s.dugme, role: .destructive) { m.cevapla(true) }
         } message: { s in Text(s.mesaj) }
+    }
+
+    /// Kod uygulamanın kendi kamerasıyla okutulduysa sormadan bağlanır; dışarıdan gelen bağlantı hep sorar
+    private func bagla(_ u: URL, kameradan: Bool = false) {
+        guard let b = Bag.coz(u) else { return m.bildir("Bu kod PC Kumanda'nın değil") }
+        m.yap {
+            let yeni = b.adres.host ?? "", eski = Bag.simdiki?.adres.host
+            let baska = eski != nil && eski != yeni  // .ts.net adresi herkes alabilir: gelen bir bağlantı telefonu yabancıya çevirmesin
+            if baska || !kameradan {
+                guard await m.sor(baska ? "BAŞKA bir bilgisayar!" : "Bu bilgisayara bağlanılsın mı?",
+                                  baska ? "Şimdiki: \(eski!)\nYeni: \(yeni)\n\nKodu kendi bilgisayarınızın ekranından okutmadıysanız Vazgeç'e basın." : yeni, "Bağlan") else { return }
+            }
+            try await Bag.bagla(b.adres, b.kod)
+            bagli = true
+            m.bildir("Bağlandı ✓")
+            Haberci.ortak.hazirla()  // bildirimler yeni bağla sürsün
+        }
     }
 }

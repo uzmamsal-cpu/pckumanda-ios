@@ -1,4 +1,3 @@
-import AVFoundation
 import XCTest
 @testable import PCKumanda
 
@@ -57,7 +56,4 @@ final class BirimDenemeleri: XCTestCase {
         XCTAssertEqual(s[3].x, 0.4)
     }
 
-    @MainActor func testSessizSesCalinabilir() throws {
-        XCTAssertEqual(try AVAudioPlayer(data: Haberci.sessizlik).duration, 1, accuracy: 0.01)
-    }
 }
