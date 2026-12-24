@@ -29,9 +29,9 @@ jobs:
           IPA_SIFRE: ${{ secrets.IPA_SIFRE }}
         run: |
           [ -n "$IPA_SIFRE" ] || { echo "Gizli ayar yok"; exit 1; }
-          xcodebuild -project PCKumanda.xcodeproj -scheme PCKumanda -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/cihaz CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build -quiet
+          xcodebuild -project PCKumanda.xcodeproj -scheme PCKumanda -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -archivePath build/PCKumanda.xcarchive CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" archive -quiet # TestFlight için; imza PC'de
           mkdir -p cikti/Payload
-          cp -R build/cihaz/Build/Products/Release-iphoneos/PCKumanda.app cikti/Payload/
+          cp -R build/PCKumanda.xcarchive/Products/Applications/PCKumanda.app cikti/Payload/
           cd cikti && zip -qry PCKumanda.ipa Payload && rm -rf Payload
           "$(brew --prefix openssl@3)/bin/openssl" enc -aes-256-cbc -pbkdf2 -salt -in PCKumanda.ipa -out PCKumanda.ipa.sifreli -pass env:IPA_SIFRE
           rm PCKumanda.ipa && ls -la
