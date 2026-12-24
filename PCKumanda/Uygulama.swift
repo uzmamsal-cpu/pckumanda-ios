@@ -43,7 +43,6 @@ struct Ana: View {
             if bagli {
                 TabView {
                     EkranSekmesi().tabItem { Label("Ekran", systemImage: "display") }
-                    UygulamaSekmesi().tabItem { Label("Uygulama", systemImage: "square.grid.2x2") }
                     SesSekmesi().tabItem { Label("Ses", systemImage: "speaker.wave.2") }
                     PanoSekmesi().tabItem { Label("Pano", systemImage: "music.note.list") }
                     GucSekmesi().tabItem { Label("Güç", systemImage: "power") }

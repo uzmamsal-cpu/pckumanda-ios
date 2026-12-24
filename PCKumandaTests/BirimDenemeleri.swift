@@ -46,6 +46,17 @@ final class BirimDenemeleri: XCTestCase {
         XCTAssertNil(Bag.coz(URL(string: "pckumanda://baska?adres=https%3A%2F%2Fpc.agim.ts.net&kod=k")!))
     }
 
+    func testBirikenFareHareketleriBirlesir() {
+        var s: [Fare.Olay] = []
+        for (i, x, ekran) in [("kay", 0.1, 0), ("kay", 0.2, 0), ("tikla", 0, 0), ("tikla", 0, 0), ("git", 0.3, 0), ("git", 0.4, 0), ("teker", 0, 0), ("teker", 0, 1)] {
+            Fare.ekle(&s, Fare.Olay(is_: i, ekran: ekran, x: x, y: 1))
+        }
+        XCTAssertEqual(s.map { $0.is_ }, ["kay", "tikla", "tikla", "git", "teker", "teker"])
+        XCTAssertEqual(s[0].x!, 0.3, accuracy: 1e-9)
+        XCTAssertEqual(s[0].y, 2)
+        XCTAssertEqual(s[3].x, 0.4)
+    }
+
     @MainActor func testSessizSesCalinabilir() throws {
         XCTAssertEqual(try AVAudioPlayer(data: Haberci.sessizlik).duration, 1, accuracy: 0.01)
     }

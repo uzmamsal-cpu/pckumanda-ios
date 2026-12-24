@@ -26,7 +26,7 @@ enum Baglanti {
         i.setValue(bag.anahtar, forHTTPHeaderField: "X-Anahtar")
         if let govde {
             i.httpMethod = "POST"
-            i.httpBody = try JSONSerialization.data(withJSONObject: govde)
+            i.httpBody = try JSONSerialization.data(withJSONObject: govde, options: .sortedKeys)
         }
         return i
     }
@@ -63,7 +63,7 @@ struct Sonuc: Decodable { let sonuc: String }
 
 struct Uygulamalar: Decodable, Equatable {
     struct Acik: Decodable, Equatable, Identifiable {
-        let pid: Int, ad: String, pencere: Int, baslik: String, adet: Int, donuk: Bool, gb: Double
+        let pid: Int, ad: String, pencere: Int, baslik: String, adet: Int, donuk: Bool, gb: Double, haber: Bool?  // kapanınca bildirim; nil: seçilemez
         var id: Int { pencere }
     }
     let acik: [Acik], kapanan: [String], kisayollar: [String]
@@ -81,4 +81,4 @@ struct Sesler: Decodable, Equatable {
 
 struct Pano: Decodable, Equatable { let sesler: [String: [String]]? }
 struct Guc: Decodable, Equatable { let acilis: String, bilgisayar: String, kapanis: String? }
-struct Program: Decodable { let program: String? }
+struct Kalan: Decodable { let kalan: Int }

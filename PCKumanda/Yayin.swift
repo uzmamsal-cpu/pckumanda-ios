@@ -212,35 +212,30 @@ final class CanliGorunum: UIView {
     deinit { yayin?.dur() }
 }
 
-struct Canli: UIViewRepresentable {
-    let uc: String?
-
-    func makeUIView(context _: Context) -> CanliGorunum {
-        let g = CanliGorunum()
-        g.isUserInteractionEnabled = false  // dokunuş altındaki düğmeye gitsin
-        return g
-    }
-
-    func updateUIView(_ g: CanliGorunum, context _: Context) { g.ayarla(uc) }
-    static func dismantleUIView(_ g: CanliGorunum, coordinator _: ()) { g.ayarla(nil) }
-}
-
-/// Parmakla yakınlaşan canlı ekran; çift dokunuş yakınlaştırır, geri alır
+/// Canlı ekran: iki parmakla yakınlaşır. Kipe göre parmak ya görüntüyü kaydırır ya bilgisayarın faresi olur.
 struct YakinCanli: UIViewRepresentable {
-    let uc: String?, oran: CGFloat
+    let ekran: Int, etkin: Bool, oran: CGFloat
+    var buyuk = false, kip = Kip.bak
+    var hata: (String) -> Void = { _ in }, dokunuldu: () -> Void = {}
 
     func makeUIView(context _: Context) -> Kaydirma { Kaydirma() }
 
     func updateUIView(_ k: Kaydirma, context _: Context) {
         k.oran = oran
-        k.canli.ayarla(uc)
+        k.dokunuldu = dokunuldu
+        k.fare.hata = hata
+        k.ayarla(ekran, etkin, buyuk, kip)
     }
 
     static func dismantleUIView(_ k: Kaydirma, coordinator _: ()) { k.canli.ayarla(nil) }
 
     final class Kaydirma: UIScrollView, UIScrollViewDelegate {
-        let canli = CanliGorunum()
-        private var sonBoy = CGSize.zero
+        let canli = CanliGorunum(), fare = Fare()
+        var dokunuldu: () -> Void = {}
+        private var ekran = 0, etkin = false, buyuk = false, kip: Kip?
+        private var sonBoy = CGSize.zero, sonDokunus = (an: Date.distantPast, yer: CGPoint.zero)
+        private var basildi: CGPoint?, surukluyor = false
+        private var cift: UITapGestureRecognizer!, kumanda: [UIGestureRecognizer] = [], teker: UIPanGestureRecognizer!
         var oran: CGFloat = 16 / 9 {
             didSet {
                 guard oran != oldValue else { return }
@@ -256,13 +251,48 @@ struct YakinCanli: UIViewRepresentable {
             showsVerticalScrollIndicator = false
             showsHorizontalScrollIndicator = false
             contentInsetAdjustmentBehavior = .never
+            clipsToBounds = true
             addSubview(canli)
-            let cift = UITapGestureRecognizer(target: self, action: #selector(ciftDokunus))
+            canli.isAccessibilityElement = true
+            canli.accessibilityTraits = .button
+            cift = UITapGestureRecognizer(target: self, action: #selector(ciftDokunus))
             cift.numberOfTapsRequired = 2
-            addGestureRecognizer(cift)
+            let tek = UITapGestureRecognizer(target: self, action: #selector(tekDokunus))
+            tek.require(toFail: cift)
+            let iki = UITapGestureRecognizer(target: self, action: #selector(ikiParmak))
+            iki.numberOfTouchesRequired = 2
+            let uzun = UILongPressGestureRecognizer(target: self, action: #selector(uzunBasis))
+            uzun.minimumPressDuration = 0.4
+            let parmak = UIPanGestureRecognizer(target: self, action: #selector(parmakla))
+            parmak.maximumNumberOfTouches = 1
+            teker = UIPanGestureRecognizer(target: self, action: #selector(tekerle))
+            teker.minimumNumberOfTouches = 2
+            teker.maximumNumberOfTouches = 2
+            kumanda = [iki, uzun, parmak]
+            let hepsi: [UIGestureRecognizer] = [cift, tek, teker] + kumanda
+            hepsi.forEach(addGestureRecognizer)
+            fare.imlec = { [weak self] in self?.izle($0) }
         }
 
         @available(*, unavailable) required init?(coder _: NSCoder) { fatalError("kullanılmaz") }
+
+        func ayarla(_ ekran: Int, _ etkin: Bool, _ buyuk: Bool, _ kip: Kip) {
+            let yeni = kip != self.kip || ekran != self.ekran
+            (self.ekran, self.etkin, self.buyuk, self.kip) = (ekran, etkin, buyuk, kip)
+            yayinSec()
+            guard yeni else { return }
+            cift.isEnabled = kip == .bak
+            for g in kumanda { g.isEnabled = kip != .bak }
+            teker.isEnabled = kip == .fare
+            panGestureRecognizer.isEnabled = kip != .fare  // farede görüntü imleci kendisi izler
+            panGestureRecognizer.minimumNumberOfTouches = kip == .bak ? 1 : 2
+            canli.accessibilityLabel = "\(ekran + 1). ekran" + (kip == .bak && !buyuk ? ", büyütmek için dokun" : "")
+            if kip == .fare { fare.yolla("kay", ekran, .zero) }  // imleç öteki ekrandaysa buraya gelir
+        }
+
+        private func yayinSec() {  // yakından bakılınca küçük yayının yazıları okunmaz
+            canli.ayarla(etkin ? "\(ekran)" + (buyuk || zoomScale > 1.2 ? "/buyuk" : "") : nil)
+        }
 
         override func layoutSubviews() {
             super.layoutSubviews()
@@ -272,16 +302,98 @@ struct YakinCanli: UIViewRepresentable {
                 let en = min(bounds.width, bounds.height * oran)
                 canli.bounds = CGRect(x: 0, y: 0, width: en, height: en / oran)
                 contentSize = canli.bounds.size
+                yayinSec()
             }
             canli.center = CGPoint(x: max(contentSize.width, bounds.width) / 2, y: max(contentSize.height, bounds.height) / 2)
         }
 
         func viewForZooming(in _: UIScrollView) -> UIView? { canli }
+        func scrollViewDidEndZooming(_: UIScrollView, with _: UIView?, atScale _: CGFloat) { yayinSec() }
 
         @objc private func ciftDokunus(_ d: UITapGestureRecognizer) {
             if zoomScale > 1 { return setZoomScale(1, animated: true) }
             let p = d.location(in: canli), en = bounds.width / 2.5, boy = bounds.height / 2.5
             zoom(to: CGRect(x: p.x - en / 2, y: p.y - boy / 2, width: en, height: boy), animated: true)
+        }
+
+        // MARK: kumanda
+
+        /// Parmağın ekrandaki yeri (0–1); görüntünün dışındaysa nil
+        private func yer(_ g: UIGestureRecognizer, kenarda: Bool = false) -> CGPoint? {
+            let p = g.location(in: canli), b = canli.bounds
+            guard b.width > 0, kenarda || b.contains(p) else { return nil }
+            return CGPoint(x: min(max(p.x / b.width, 0), 1), y: min(max(p.y / b.height, 0), 1))
+        }
+
+        private func tikla(_ g: UIGestureRecognizer, _ tus: String) {
+            if kip == .fare { return fare.yolla("tikla", ekran, tus: tus) }
+            guard var p = yer(g) else { return }
+            let parmak = g.location(in: self)
+            // ikinci dokunuş biraz kaysa da Windows çift tıklama saysın
+            if Date().timeIntervalSince(sonDokunus.an) < 0.45, let q = sonDokunusYeri, hypot(parmak.x - sonDokunus.yer.x, parmak.y - sonDokunus.yer.y) < 30 { p = q }
+            sonDokunus = (Date(), parmak)
+            sonDokunusYeri = p
+            fare.yolla("tikla", ekran, p, tus: tus)
+        }
+
+        private var sonDokunusYeri: CGPoint?
+
+        @objc private func tekDokunus(_ d: UITapGestureRecognizer) {
+            if kip == .bak { dokunuldu() } else { tikla(d, "sol") }
+        }
+
+        @objc private func ikiParmak(_ d: UITapGestureRecognizer) { tikla(d, "sag") }
+
+        /// Basılı tut: kımıldamadan bırakınca sağ tık, kaydırınca sürükleme
+        @objc private func uzunBasis(_ g: UILongPressGestureRecognizer) {
+            let p = g.location(in: canli)
+            switch g.state {
+            case .began:
+                guard yer(g) != nil else { return }
+                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                (basildi, surukluyor) = (p, false)
+            case .changed:
+                guard let b = basildi else { return }
+                if !surukluyor {
+                    guard hypot(p.x - b.x, p.y - b.y) * zoomScale > 8 else { return }
+                    surukluyor = true
+                    fare.yolla("bas", ekran, kip == .fare ? nil : CGPoint(x: b.x / canli.bounds.width, y: b.y / canli.bounds.height))
+                }
+                if kip == .fare {
+                    fare.yolla("kay", ekran, CGPoint(x: (p.x - b.x) / canli.bounds.width, y: (p.y - b.y) / canli.bounds.height))
+                    basildi = p
+                } else if let q = yer(g, kenarda: true) {
+                    fare.yolla("git", ekran, q)
+                }
+            default:
+                guard basildi != nil else { return }
+                basildi = nil
+                if surukluyor { fare.yolla("birak", ekran) } else if g.state == .ended { tikla(g, "sag") }
+            }
+        }
+
+        /// Tek parmak: farede imleci götürür, dokunmatikte altındaki sayfayı kaydırır
+        @objc private func parmakla(_ g: UIPanGestureRecognizer) {
+            if kip == .dokun {
+                if g.state == .began, let p = yer(g, kenarda: true) { fare.yolla("git", ekran, p) }
+                return tekerle(g)
+            }
+            let t = g.translation(in: canli)
+            g.setTranslation(.zero, in: canli)
+            fare.yolla("kay", ekran, CGPoint(x: t.x / canli.bounds.width, y: t.y / canli.bounds.height))
+        }
+
+        @objc private func tekerle(_ g: UIPanGestureRecognizer) {
+            guard g.state == .began || g.state == .changed else { return }
+            let t = g.translation(in: self)
+            g.setTranslation(.zero, in: self)
+            if t.y != 0 { fare.yolla("teker", ekran, CGPoint(x: 0, y: t.y / 25)) }
+        }
+
+        private func izle(_ p: CGPoint) {  // yakınken imleç görüntüden çıkmasın
+            guard kip == .fare, zoomScale > 1 else { return }
+            let c = CGPoint(x: canli.frame.minX + p.x * canli.frame.width, y: canli.frame.minY + p.y * canli.frame.height)
+            scrollRectToVisible(CGRect(x: c.x - 40, y: c.y - 40, width: 80, height: 80).intersection(canli.frame), animated: false)
         }
     }
 }

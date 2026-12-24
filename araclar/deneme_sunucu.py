@@ -7,12 +7,12 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 KLASOR = os.path.dirname(os.path.abspath(__file__))
-ILK = [dict(pid=p, ad=a, pencere=p * 10 + i, baslik=b, adet=k, donuk=d, gb=g) for p, a, b, i, k, d, g in (
+ILK = [dict(pid=p, ad=a, pencere=p * 10 + i, baslik=b, adet=k, donuk=d, gb=g, haber=p == 3) for p, a, b, i, k, d, g in (
     (1, "Google Chrome", "Uzun bir sayfa başlığı, satıra sığmayacak kadar uzun olsun diye", 0, 2, False, 2.3), (1, "Google Chrome", "Sekme 2", 1, 2, False, 2.3),
     (2, "Not Defteri", "teklif.txt", 0, 1, True, 0), (3, "Oyun", "Oyun", 0, 1, False, 1.4))]
 KISAYOLLAR = ["Blender", "Google Chrome", "Opera GX Internet Browser", "Ses Değiştirici", "Steam", "TeamSpeak"]
 SESLER = {"Efekt": ["Zil.mp3"], "Favoriler": ["Alkış.mp3", "Davul.mp3", "Uzun adlı bir ses dosyası örneği.mp3"]}
-acik, olay, haber, hiz, durum, ses = list(ILK), [], [], {"giden": 0, "son": 0}, {}, {"seviye": 35, "sessiz": False}
+acik, olay, haber, hiz, durum, ses = [dict(u) for u in ILK], [], [], {"giden": 0, "son": 0, "buyuk": 0}, {}, {"seviye": 35, "sessiz": False}
 kapanis, son = [None], [""]
 
 
@@ -35,7 +35,7 @@ class S(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path == "/sifirla":
-            acik[:], kapanis[0] = ILK, None
+            acik[:], kapanis[0] = [dict(u) for u in ILK], None
             olay.clear(), haber.clear(), durum.clear(), ses.update(seviye=35, sessiz=False)
             return self.yolla(200, {})
         if self.path.startswith("/durum/"):
@@ -68,7 +68,7 @@ class S(BaseHTTPRequestHandler):
         cevap = {"ekran": {"ekranlar": [[1920, 1080], [1920, 1080]]}, "uygulama": {"acik": acik, "kapanan": ["Oyun 22:35"], "kisayollar": KISAYOLLAR},
                  "ses": {"calan": "Parça · Sanatçı", "ana": ana, "cikislar": [dict(id="a", ad="Hoparlör", secili=True), dict(id="b", ad="Monitör", secili=False)],
                          "uygulamalar": [dict(ad="Google Chrome", seviye=60, sessiz=False), dict(ad="Sistem sesleri", seviye=100, sessiz=True)]},
-                 "pano": {"sesler": None if "panosuz" in durum else SESLER}, "yazi": {"metin": "panodan gelen"}, "bildirim": {"anahtar": "x", "program": "Oyun"},
+                 "pano": {"sesler": None if "panosuz" in durum else SESLER}, "yazi": {"metin": "panodan gelen"}, 
                  "guc": {"acilis": "1", "bilgisayar": "İşlemci %8 · Bellek %44 · C: 340 GB boş · 5 saattir açık", "kapanis": kapanis[0]}}.get(uc)
         self.yolla(200 if cevap else 404, cevap or "Yok")
 
@@ -77,7 +77,7 @@ class S(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "application/octet-stream")
         self.end_headers()
         video, no, bas = dosya("deneme.video"), 0, time.time()
-        hiz.update(giden=0, son=0)
+        hiz.update(giden=0, son=0, buyuk=int("/buyuk/" in self.path))
         try:
             while not {"kopuk", "kilitli"} & set(durum):
                 i = 0
@@ -115,6 +115,13 @@ class S(BaseHTTPRequestHandler):
         cevap = {}
         if uc == "yok":
             return self.yolla(404, "Yok")
+        if uc == "haberli":
+            for u in acik:
+                if u["pid"] == g["pid"]:
+                    u["haber"] = g["ac"]
+            cevap = {"kalan": sum(u["haber"] for u in acik)}
+        if uc == "fare":
+            cevap = {"x": 0.5, "y": 0.5}
         if uc == "bitir":
             cevap = {"sonuc": "acik" if g["ad"] == "Not Defteri" and not g["zorla"] else "kapandi"}
             if cevap["sonuc"] == "kapandi":

@@ -1,17 +1,18 @@
 import SwiftUI
 
-struct UygulamaSekmesi: View {
+/// Ekran sekmesinde önizlemenin altındaki açık programlar ve kısayollar
+struct UygulamaListesi: View {
+    let etkin: Bool
     @EnvironmentObject private var m: Merkez
     @State private var d: Uygulamalar?
     @State private var engel: String?
-    @State private var program = ""  // kapanınca haber verilen oyun; adını bilgisayar söyler
     @State private var haber = Haberci.ortak.acik
     @State private var duzenler = Duzenler.oku()
     @State private var yeniDuzen = false
     @AppStorage("sik") private var sikVeri = Data()  // ad → bu telefondan kaç kez açıldı
 
     var body: some View {
-        Sayfa {
+        VStack(alignment: .leading, spacing: 10) {
             if let engel { Not(engel) }
             if let d {
                 Baslik("Açık olanlar")
@@ -22,11 +23,6 @@ struct UygulamaSekmesi: View {
                     }
                 }
                 if !d.kapanan.isEmpty { Not("Kapandı: " + d.kapanan.joined(separator: ", ")) }
-                if !program.isEmpty {
-                    Kart {
-                        Toggle("\(program) kapanınca bildir", isOn: Binding(get: { haber }, set: { haberAyarla($0) })).padding(.horizontal, 14).frame(minHeight: 52)
-                    }.padding(.top, 6)
-                }
                 Baslik("Aç")
                 if !duzenler.isEmpty {
                     Kart {
@@ -46,7 +42,7 @@ struct UygulamaSekmesi: View {
                 Bekleme()
             }
         }
-        .tazelenir { await tazele() }
+        .tazelenir(etkin) { await tazele() }
         .sheet(isPresented: $yeniDuzen) {
             DuzenYap(kisayollar: d?.kisayollar ?? []) { z in
                 duzenler.removeAll { $0.ad == z.ad }
@@ -57,7 +53,7 @@ struct UygulamaSekmesi: View {
     }
 
     private func satir(_ u: Uygulamalar.Acik) -> some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 0) {
             Button {
                 m.yap { try await Baglanti.iste("one", ["pid": u.pid, "ad": u.ad, "pencere": u.pencere]); m.bildir(u.ad + " öne geldi") }
             } label: {
@@ -68,8 +64,15 @@ struct UygulamaSekmesi: View {
                     if u.gb >= 1 { Text("Bellek: " + String(format: "%.1f", u.gb).replacingOccurrences(of: ".", with: ",") + " GB").font(.footnote).foregroundColor(.secondary) }
                 }.frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).padding(.vertical, 6).contentShape(Rectangle())
             }.buttonStyle(.plain).accessibilityLabel(u.ad + ", " + u.baslik).accessibilityHint("Öne getirir")
+            if let secili = u.haber { zil(u, secili && haber) }
             carpi(u.ad + " kapat") { m.yap { try await bitir(u) } }
         }.padding(.leading, 14)
+    }
+
+    private func zil(_ u: Uygulamalar.Acik, _ acik: Bool) -> some View {
+        Button { m.yap { try await haberSec(u, !acik) } } label: {
+            Image(systemName: acik ? "bell.fill" : "bell").foregroundColor(acik ? .accentColor : .secondary).frame(width: 44, height: 48).contentShape(Rectangle())
+        }.buttonStyle(.plain).accessibilityLabel(u.ad + " kapanınca bildir").accessibilityValue(acik ? "Açık" : "Kapalı")
     }
 
     private func carpi(_ ad: String, _ is_: @escaping () -> Void) -> some View {
@@ -111,10 +114,6 @@ struct UygulamaSekmesi: View {
         engel = await m.tazele {
             let yeni: Uygulamalar = try await Baglanti.al("uygulama")
             if yeni != d { d = yeni }
-            if program.isEmpty {
-                let p: Program = try await Baglanti.al("bildirim")
-                program = p.program ?? ""
-            }
         }
     }
 
@@ -128,16 +127,12 @@ struct UygulamaSekmesi: View {
         }
     }
 
-    private func haberAyarla(_ acilsin: Bool) {
-        haber = acilsin
-        Task {
-            if !acilsin {
-                Haberci.ortak.kapat()
-            } else if await !Haberci.ortak.ac() {
-                m.bildir("İzin yok: iPhone Ayarlar → Bildirimler → PC Kumanda")
-            }
-            haber = Haberci.ortak.acik
-        }
+    private func haberSec(_ u: Uygulamalar.Acik, _ ac: Bool) async throws {
+        if ac, !Haberci.ortak.acik, await !Haberci.ortak.ac() { return m.bildir("İzin yok: iPhone Ayarlar → Bildirimler → PC Kumanda") }
+        let c: Kalan = try await Baglanti.al("haberli", ["pid": u.pid, "ac": ac])
+        if c.kalan == 0 { Haberci.ortak.kapat() }  // boşuna arka planda çalışıp pil harcamasın
+        m.bildir(ac ? u.ad + " kapanınca bildirim gelecek" : u.ad + " bildirimi kapandı")
+        await tazele()
     }
 
     private func bitir(_ u: Uygulamalar.Acik) async throws {

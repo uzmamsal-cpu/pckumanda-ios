@@ -116,7 +116,6 @@ final class Denemeler: XCTestCase {
 
     @MainActor func test3Uygulama() async throws {
         app.launch()
-        sekme("Uygulama")
         gor(app.buttons["Not Defteri kapat"])
         try await bekle(2)
         cek("30-uygulama")
@@ -146,7 +145,6 @@ final class Denemeler: XCTestCase {
         try await gitti(#"["one", "#)
         app.terminate()
         app.launch()
-        sekme("Uygulama")
         gor(app.buttons["Oyun düzenini sil"])  // telefonda kalıcı
         app.buttons["Oyun düzenini sil"].tap()
         onayla("Sil")
@@ -286,12 +284,10 @@ final class Denemeler: XCTestCase {
 
     @MainActor func test7BildirimArkaPlanda() async throws {
         app.launch()
-        sekme("Uygulama")
-        let anahtar = app.switches["Oyun kapanınca bildir"]
-        gor(anahtar)
-        XCTAssertEqual(anahtar.value as? String, "0")
-        let dugme = anahtar.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5))
-        dugme.tap()
+        let anahtar = app.buttons["Oyun kapanınca bildir"]
+        gor(anahtar, 60)
+        XCTAssertEqual(anahtar.value as? String, "Kapalı")  // bilgisayarda seçili ama telefonda izin yok
+        anahtar.tap()
         let izin = ana.alerts.buttons.element(boundBy: 1)
         let ilk = ana.staticTexts["Bildirimler açık"]
         if !ilk.waitForExistence(timeout: 3) {
@@ -301,7 +297,9 @@ final class Denemeler: XCTestCase {
             gor(ilk)
         }
         cek("71-deneme")
-        XCTAssertEqual(anahtar.value as? String, "1")
+        try await bekle(2)
+        XCTAssertEqual(anahtar.value as? String, "Açık")
+        try await gitti(#"["haberli", {"ac": true, "pid": 3}]"#)
         XCUIDevice.shared.press(.home)
         try await bekle(100)  // iOS'un uygulamayı uyutmasına bol zaman
         try await sunucu("haberver")
@@ -309,11 +307,63 @@ final class Denemeler: XCTestCase {
         cek("72-arka-planda")
         app.terminate()
         app.launch()
-        sekme("Uygulama")
         gor(anahtar)
-        XCTAssertEqual(anahtar.value as? String, "1", "ayar kalıcı değil")
-        dugme.tap()
+        XCTAssertEqual(anahtar.value as? String, "Açık", "ayar kalıcı değil")
+        anahtar.tap()
+        try await bekle(2)
+        XCTAssertEqual(anahtar.value as? String, "Kapalı")
+        cek("73-kapali")
+    }
+
+    @MainActor func test8YakinlasmaFareDokunmatik() async throws {
+        app.launch()
+        gor(ekran1, 60)
+        try await bekle(2)
+        ekran1.pinch(withScale: 3, velocity: 3)
+        try await bekle(3)
+        cek("80-dikey-yakin")
+        let yakin = try await hiz()
+        XCTAssertEqual(yakin["buyuk"], 1, "yakından bakınca net yayına geçmedi")
+        XCTAssertFalse(app.buttons["Küçült"].exists)
+        app.buttons["Dokunmatik"].tap()
+        let g = app.buttons["1. ekran"]
+        gor(g)
+        let orta = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.18))
+        orta.tap()
         try await bekle(1)
-        XCTAssertEqual(anahtar.value as? String, "0")
+        try await gitti(#"["fare", {"ekran": 0, "is": "tikla", "tus": "sol", "x": 0."#)
+        orta.press(forDuration: 1)
+        try await bekle(1)
+        try await gitti(#""is": "tikla", "tus": "sag", "x": 0."#)
+        let alt = app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.25))
+        orta.press(forDuration: 0.05, thenDragTo: alt)
+        try await bekle(1)
+        try await gitti(#""is": "teker""#)
+        orta.press(forDuration: 1, thenDragTo: alt)
+        try await bekle(1)
+        try await gitti(#""is": "bas", "tus": "sol", "x": 0."#)
+        try await gitti(#""is": "birak""#)
+        cek("81-dokunmatik")
+        try await sunucu("sifirla")
+        app.buttons["Fare"].tap()
+        try await bekle(1)
+        try await gitti(#"["fare", {"ekran": 0, "is": "kay", "tus": "sol", "x": 0, "y": 0}]"#)
+        orta.press(forDuration: 0.05, thenDragTo: alt)
+        orta.tap()
+        try await bekle(1)
+        try await gitti(#"["fare", {"ekran": 0, "is": "tikla", "tus": "sol"}]"#)
+        cek("82-fare")
+        app.buttons["Büyüt"].tap()
+        gor(app.buttons["Küçült"])
+        app.buttons["Dokununca: Fare"].tap()
+        gor(app.buttons["Bak"])
+        cek("83-menu")
+        app.buttons["Bak"].tap()
+        app.buttons["Çevir"].tap()
+        try await bekle(3)
+        XCTAssertLessThan(app.frame.width, app.frame.height, "dikeye dönmedi")
+        cek("84-buyuk-dikey")
+        app.buttons["Küçült"].tap()
+        gor(ekran1)
     }
 }

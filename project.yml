@@ -26,8 +26,8 @@ targets:
       properties:
         CFBundleDisplayName: PC Kumanda
         CFBundleDevelopmentRegion: tr
-        CFBundleShortVersionString: "2.1"
-        CFBundleVersion: "7"
+        CFBundleShortVersionString: "2.2"
+        CFBundleVersion: "8"
         LSRequiresIPhoneOS: true
         UILaunchScreen: {}
         UIBackgroundModes: [audio] # bildirim için arka planda açık kalır
