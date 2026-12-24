@@ -26,10 +26,11 @@ targets:
       properties:
         CFBundleDisplayName: PC Kumanda
         CFBundleDevelopmentRegion: tr
-        CFBundleShortVersionString: "1.0"
-        CFBundleVersion: "4"
+        CFBundleShortVersionString: "1.1"
+        CFBundleVersion: "5"
         LSRequiresIPhoneOS: true
         UILaunchScreen: {}
+        UIBackgroundModes: [audio] # bildirim için arka planda açık kalır
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         NSAppTransportSecurity: {NSAllowsLocalNetworking: true} # yalnız sanal iPhone denemesi (http://localhost) için
         NSPhotoLibraryAddUsageDescription: Ekran görüntüsünü Fotoğraflar'a kaydetmek için.

@@ -38,12 +38,12 @@ struct Tarayici: UIViewRepresentable {
     func updateUIView(_: WKWebView, context: Context) {}
 }
 
-final class Sayfa: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate {
+final class Sayfa: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
     enum Durum { case aciliyor, acik, kopuk }
     @Published var durum = Durum.aciliyor
     let gorunum: WKWebView = {
         let ayar = WKWebViewConfiguration()
-        ayar.applicationNameForUserAgent = "PCKumanda/1"  // sayfa uygulamada açıldığını buradan anlar
+        ayar.applicationNameForUserAgent = "PCKumanda/2"  // sayfa uygulamada açıldığını buradan anlar
         return WKWebView(frame: .zero, configuration: ayar)
     }()
     private var yeniden: Timer?
@@ -51,6 +51,8 @@ final class Sayfa: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegat
     override init() {
         super.init()
         gorunum.navigationDelegate = self
+        for ad in ["bildirim", "uyanik"] { gorunum.configuration.userContentController.add(self, name: ad) }
+        Haberci.ortak.hazirla()
         gorunum.uiDelegate = self
         gorunum.isOpaque = false
         gorunum.backgroundColor = .clear
@@ -71,6 +73,20 @@ final class Sayfa: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegat
         durum = .kopuk
         yeniden?.invalidate()
         yeniden = Timer.scheduledTimer(withTimeInterval: 5, repeats: false) { [weak self] _ in self?.ac(sessiz: true) }
+    }
+
+    // MARK: sayfanın istekleri
+
+    func userContentController(_: WKUserContentController, didReceive m: WKScriptMessage) {
+        if m.name == "uyanik" { return UIApplication.shared.isIdleTimerDisabled = m.body as? Bool ?? false }
+        Task { @MainActor in
+            switch m.body as? String {
+            case "ac": if await !Haberci.ortak.ac() { sor("Bildirim izni kapalı\niPhone Ayarlar → Bildirimler → PC Kumanda", vazgec: false) { _ in } }
+            case "kapat": Haberci.ortak.kapat()
+            default: break
+            }
+            _ = try? await gorunum.evaluateJavaScript("window.haberDurumu(\(Haberci.ortak.acik)); 0")
+        }
     }
 
     // MARK: gezinme
