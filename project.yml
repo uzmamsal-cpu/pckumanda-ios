@@ -26,16 +26,42 @@ targets:
       properties:
         CFBundleDisplayName: PC Kumanda
         CFBundleDevelopmentRegion: tr
-        CFBundleShortVersionString: "2.2"
-        CFBundleVersion: "9"
+        CFBundleShortVersionString: "3.0"
+        CFBundleVersion: "10"
         LSRequiresIPhoneOS: true
         UILaunchScreen: {}
-        NSCameraUsageDescription: Bilgisayarın ekranındaki kare kodu okutmak için.
+        NSCameraUsageDescription: Öteki cihazın ekranındaki kare kodu okutmak için.
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
-        NSAppTransportSecurity: {NSAllowsLocalNetworking: true} # yalnız sanal iPhone denemesi (http://localhost) için
+        NSAppTransportSecurity: {NSAllowsArbitraryLoads: true} # Android kendi sertifikasını kullanır; adres ve sertifika uygulamada denetlenir (Esleme.swift)
         NSPhotoLibraryAddUsageDescription: Ekran görüntüsünü Fotoğraflar'a kaydetmek için.
         ITSAppUsesNonExemptEncryption: false
-        CFBundleURLTypes: [{CFBundleURLName: com.pckumanda.app, CFBundleURLSchemes: [pckumanda]}] # bilgisayardaki kare kod
+        CFBundleURLTypes: [{CFBundleURLName: com.pckumanda.app, CFBundleURLSchemes: [pckumanda]}] # kare kod
+    dependencies:
+      - target: Bildirim
+    entitlements: # asıl imza PC'de; bu, sanal iPhone için: bildirim eki anahtarı okuyabilsin
+      path: build/PCKumanda.entitlements
+      properties:
+        keychain-access-groups: ["$(AppIdentifierPrefix)com.pckumanda.app"]
+  Bildirim: # Android'in şifreli bildirimini telefonda açar
+    type: app-extension
+    platform: iOS
+    sources: [Bildirim, PCKumanda/Bag.swift]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.pckumanda.app.bildirim
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: NO
+    info:
+      path: Bildirim/Info.plist
+      properties:
+        CFBundleDisplayName: PC Kumanda
+        CFBundleShortVersionString: "3.0"
+        CFBundleVersion: "10" # uygulamanınkiyle aynı olmalı
+        NSExtension: {NSExtensionPointIdentifier: com.apple.usernotifications.service, NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).Bildirim}
+    entitlements:
+      path: build/Bildirim.entitlements
+      properties:
+        keychain-access-groups: ["$(AppIdentifierPrefix)com.pckumanda.app"]
   PCKumandaTests:
     type: bundle.unit-test
     platform: iOS

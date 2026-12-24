@@ -1,9 +1,14 @@
 """Sanal iPhone denemesi için uydurma bilgisayar: hiçbir şey açmaz, kapatmaz; gelen istekleri not eder.
-/sifirla başa döner, /durum/kopuk|kilitli|yavas bozar, /haberver haber yollar, /olay ve /son gelenleri, /hiz videoyu söyler."""
+/sifirla başa döner, /durum/kopuk|kilitli|yavas bozar, /haberver haber yollar, /androidhaber Android'inkini, /olay ve /son gelenleri, /hiz videoyu söyler."""
+import base64
+import hashlib
 import json
 import os
+import ssl
 import struct
 import subprocess
+import tempfile
+import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -22,9 +27,12 @@ def dosya(ad):
         return f.read()
 
 
-def apple(baslik, yazi):
+SIFRELI = "AAECAwQFBgcICQoLNgshjFJOZxQcYaytp01LefPWp7WkPvUNy3HDV5efUIyXV5c516D3B/gWIG/MN2XyWmIrrz8RtmVjxHHkLPGflnHFmmhV2qMsFaLRn5hAhBM51NTaIjjB"  # anahtarı "deneme" olan telefon açabilir
+
+
+def apple(baslik, yazi, **ek):
     """Apple'ın bildirimi yerine: aynı yük sanal iPhone'a doğrudan verilir"""
-    yuk = json.dumps({"aps": {"alert": {"title": baslik, "body": yazi}, "sound": "default"}})
+    yuk = json.dumps({"aps": {"alert": {"title": baslik, "body": yazi}, "sound": "default", "mutable-content": 1}, **ek})
     return subprocess.run(["xcrun", "simctl", "push", "booted", "com.pckumanda.app", "-"], input=yuk, text=True).returncode
 
 
@@ -51,6 +59,10 @@ class S(BaseHTTPRequestHandler):
             return self.yolla(200, {})
         if self.path == "/haberver":
             return self.yolla(200, {"kod": apple("Oyun kapandı", "Saat 02:50")})
+        if self.path == "/androidhaber":
+            return self.yolla(200, {"kod": apple("WhatsApp", "Android'e yeni bildirim geldi", sifreli=SIFRELI, kaynak="android")})
+        if self.path == "/parmak":
+            return self.yolla(200, parmak)
         if self.path in ("/olay", "/hiz", "/son"):
             return self.yolla(200, {"/olay": olay, "/hiz": hiz, "/son": son[0]}[self.path])
         uc = self.path.replace("/api/", "")
@@ -58,6 +70,11 @@ class S(BaseHTTPRequestHandler):
             return self.yolla(502)
         if self.headers.get("X-Anahtar") != "deneme":
             return self.yolla(401, "Bu telefon bağlı değil")
+        if self.server.server_port != 8898 and not uc.startswith("yayin/"):  # Android
+            cevap = {"durum": {"ad": "Deneme Android", "en": 1080, "boy": 2400, "kilitli": "akilitli" in durum, "ekran": True, "dokunma": True, "bildirim": True},
+                     "haber": {"haberler": [dict(no=2, uygulama="WhatsApp", baslik="Ayşe", yazi="Yarın geliyor musunuz?", saat="21:40"), dict(no=1, uygulama="Outlook", baslik="Teklif", yazi="", saat="21:05")]},
+                     "cihazlar": {"cihazlar": [dict(tur="iphone", ad="iPhone")] + [dict(tur="pc", ad="PC")] * ("ayri" not in durum)}}.get(uc)
+            return self.yolla(200 if cevap else 404, cevap or "Yok")
         if uc.startswith("yayin/"):
             return self.yayin()
         if "kilitli" in durum and uc.startswith("ekran"):
@@ -73,7 +90,8 @@ class S(BaseHTTPRequestHandler):
                  "ses": {"calan": "Parça · Sanatçı", "ana": ana, "cikislar": [dict(id="a", ad="Hoparlör", secili=True), dict(id="b", ad="Monitör", secili=False)],
                          "uygulamalar": [dict(ad="Google Chrome", seviye=60, sessiz=False), dict(ad="Sistem sesleri", seviye=100, sessiz=True)]},
                  "pano": {"sesler": None if "panosuz" in durum else SESLER}, 
-                 "guc": {"acilis": "1", "bilgisayar": "İşlemci %8 · Bellek %44 · C: 340 GB boş · 5 saattir açık", "kapanis": kapanis[0]}}.get(uc)
+                 "guc": {"acilis": "1", "bilgisayar": "İşlemci %8 · Bellek %44 · C: 340 GB boş · 5 saattir açık", "kapanis": kapanis[0]},
+                 "cihazlar": {"cihazlar": [dict(tur="iphone", ad="iPhone")] + [dict(tur="android", ad="Deneme Android")] * ("ayri" not in durum)}}.get(uc)
         self.yolla(200 if cevap else 404, cevap or "Yok")
 
     def yayin(self):
@@ -101,7 +119,7 @@ class S(BaseHTTPRequestHandler):
             return self.yolla(502)
         uc, g = self.path.replace("/api/", ""), json.loads(metin)
         if uc == "esle":
-            return self.yolla(200, {"anahtar": "deneme"}) if g == {"kod": "dogru"} else self.yolla(403, "Kodun süresi geçmiş")
+            return self.yolla(200, {"anahtar": "deneme"}) if g["kod"].lower() == "dogru" and g["tur"] == "iphone" else self.yolla(403, "Kodun süresi geçmiş")
         if self.headers.get("X-Anahtar") != "deneme":
             return self.yolla(401, "Bu telefon bağlı değil")
         if uc == "yayin":
@@ -117,7 +135,9 @@ class S(BaseHTTPRequestHandler):
                 if u["pid"] == g["pid"]:
                     u["haber"] = g["ac"]
             cevap = {"kalan": sum(u["haber"] for u in acik)}
-        if uc == "bildirim":
+        if uc == "cihazlar" and g["kes"] != "iphone":
+            durum["ayri"] = True
+        if uc == "bildirim" and self.server.server_port == 8898:
             apple("Bildirimler açık", "Uygulama kapalıyken de haber gelir")
         if uc == "fare":
             cevap = {"x": 0.5, "y": 0.5}
@@ -136,4 +156,14 @@ class S(BaseHTTPRequestHandler):
         pass
 
 
+gecici = tempfile.mkdtemp()
+subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "30", "-subj", "/CN=deneme", "-keyout", gecici + "/a", "-out", gecici + "/s"], check=True, capture_output=True)
+with open(gecici + "/s") as f:
+    parmak = base64.urlsafe_b64encode(hashlib.sha256(ssl.PEM_cert_to_DER_cert(f.read())).digest()).rstrip(b"=").decode()
+tls = ThreadingHTTPServer(("127.0.0.1", 8900), S)  # Android gibi: sertifikasını kendi yapmış
+b = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+b.load_cert_chain(gecici + "/s", gecici + "/a")
+tls.socket = b.wrap_socket(tls.socket, server_side=True)
+for s in (tls, ThreadingHTTPServer(("127.0.0.1", 8899), S)):
+    threading.Thread(target=s.serve_forever, daemon=True).start()
 ThreadingHTTPServer(("127.0.0.1", 8898), S).serve_forever()

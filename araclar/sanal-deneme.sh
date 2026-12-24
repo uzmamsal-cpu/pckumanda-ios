@@ -18,7 +18,7 @@ for KAC in 1 2; do # sınayıcı bazen hiç açılmıyor (bulut aksaklığı)
     2>&1 | tee deneme/testler$KAC.txt | grep --line-buffered -E "${SESSIZ:+DEGIL}error:|Test Case|Executed"
   SONUC=${PIPESTATUS[0]}
   xcrun xcresulttool export attachments --path deneme/testler$KAC.xcresult --output-path deneme/ekran$KAC || true
-  [ $SONUC = 0 ] && break
+  [ $SONUC = 0 ] || grep -q "Test Case .* failed" deneme/testler$KAC.txt && break # gerçek hata: baştan koşmak yalnız süre yer
 done
 kill $SUNUCU
 exit $SONUC

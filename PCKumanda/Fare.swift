@@ -28,7 +28,11 @@ final class Fare {
     }
 
     private struct Yer: Decodable { let x, y: Double }
+    private let uc: String, tur: Tur
     private var sira: [Olay] = [], calisiyor = false
+
+    init(_ uc: String = "fare", _ tur: Tur = .bilgisayar) { (self.uc, self.tur) = (uc, tur) }
+
     var imlec: (CGPoint) -> Void = { _ in }, hata: (String) -> Void = { _ in }
 
     nonisolated static func ekle(_ sira: inout [Olay], _ o: Olay) {
@@ -50,13 +54,13 @@ final class Fare {
         Task {
             while !sira.isEmpty {
                 do {
-                    var istek = try Baglanti.istek("fare", sira.removeFirst().govde)
+                    var istek = try Baglanti.istek(uc, sira.removeFirst().govde, Bag.al(tur))
                     istek.timeoutInterval = 5
-                    let y = try JSONDecoder().decode(Yer.self, from: try await Baglanti.gonder(istek))
-                    imlec(CGPoint(x: y.x, y: y.y))
+                    let veri = try await Baglanti.gonder(istek, tur)
+                    if let y = try? JSONDecoder().decode(Yer.self, from: veri) { imlec(CGPoint(x: y.x, y: y.y)) }
                 } catch {
                     sira.removeAll()  // kopukken yapılan tıklamalar bağlantı gelince topluca basılmasın
-                    hata((error as? Hata)?.mesaj ?? "Bilgisayardan anlaşılmayan cevap geldi")
+                    hata((error as? Hata)?.mesaj ?? "Gönderilemedi")
                 }
             }
             calisiyor = false

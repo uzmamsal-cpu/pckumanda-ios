@@ -5,3 +5,4 @@ build/
 __pycache__/
 *.xcodeproj/
 PCKumanda/Info.plist
+Bildirim/Info.plist

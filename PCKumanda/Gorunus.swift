@@ -4,6 +4,7 @@ import SwiftUI
 
 struct Sayfa<Icerik: View>: View {
     @EnvironmentObject var m: Merkez
+    var tur = Tur.bilgisayar
     @ViewBuilder let icerik: Icerik
 
     var body: some View {
@@ -15,7 +16,7 @@ struct Sayfa<Icerik: View>: View {
         .safeAreaInset(edge: .top, spacing: 0) {  // kayan içerik saatin altında okunmaz hale gelmesin
             ZStack {
                 if m.kopuk {
-                    Text("Bilgisayara ulaşılamıyor").font(.subheadline.weight(.semibold)).foregroundColor(.white)
+                    Text(tur.yonelme + " ulaşılamıyor").font(.subheadline.weight(.semibold)).foregroundColor(.white)
                         .frame(maxWidth: .infinity).padding(.vertical, 10).background(Color.red, in: RoundedRectangle(cornerRadius: 12)).padding(.horizontal, 16).padding(.bottom, 8)
                 }
             }.frame(maxWidth: .infinity, minHeight: 1).background(.bar)

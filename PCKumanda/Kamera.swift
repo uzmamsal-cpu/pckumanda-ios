@@ -1,7 +1,7 @@
 import AVFoundation
 import SwiftUI
 
-/// Bilgisayarın ekranındaki kare kodu okur
+/// Öteki cihazın ekranındaki kare kodu okur
 struct Kamera: UIViewRepresentable {
     let okundu: (URL) -> Void
 
@@ -41,32 +41,6 @@ struct Kamera: UIViewRepresentable {
                   yazi != son.yazi || Date().timeIntervalSince(son.an) > 5 else { return }  // aynı kod saniyede 30 kez okunur
             son = (yazi, Date())
             okundu(u)
-        }
-    }
-}
-
-/// Telefon bilgisayara bağlı değilken görünen tek sayfa
-struct BagSayfasi: View {
-    let okundu: (URL) -> Void
-    @State private var izin = AVCaptureDevice.authorizationStatus(for: .video)
-
-    var body: some View {
-        VStack(spacing: 16) {
-            Text("Telefonu bağla").font(.title2.bold())
-            Text("Bilgisayarda “PC Kumanda Bağla”yı açın, çıkan kareyi buraya gösterin.").multilineTextAlignment(.center).foregroundColor(.secondary)
-            ZStack {
-                Color.black
-                if izin == .authorized {
-                    Kamera(okundu: okundu)
-                } else if izin != .notDetermined {
-                    Text("Kamera izni yok: iPhone Ayarlar → PC Kumanda → Kamera").multilineTextAlignment(.center).foregroundColor(.white).padding()
-                }
-            }.aspectRatio(1, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous)).accessibilityLabel("Kare kod kamerası")
-        }
-        .padding(24).frame(maxWidth: 480, maxHeight: .infinity)
-        .task {
-            _ = await AVCaptureDevice.requestAccess(for: .video)
-            izin = AVCaptureDevice.authorizationStatus(for: .video)
         }
     }
 }

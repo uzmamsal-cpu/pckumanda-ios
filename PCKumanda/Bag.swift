@@ -1,67 +1,97 @@
+import CryptoKit
 import Foundation
 import Security
 
-/// Hangi bilgisayara, hangi anahtarla bağlanılacağı. Uygulamanın içinde ikisi de yoktur: bilgisayarın ekranındaki
-/// kare kodla bir kez gelir, yalnız bu telefonun Anahtar Zinciri'nde durur (yedeğe ve başka telefona geçmez).
+/// Telefonun bağlanabildiği cihazlar; her birinden bir tane
+enum Tur: String, Codable, CaseIterable, Identifiable {
+    case bilgisayar, android
+    var id: String { rawValue }
+    var ad: String { self == .android ? "Android" : "Bilgisayar" }
+    var yonelme: String { self == .android ? "Android'e" : "Bilgisayara" }
+    var ayrilma: String { self == .android ? "Android'den" : "Bilgisayardan" }
+    var simge: String { self == .android ? "candybarphone" : "desktopcomputer" }
+}
+
+/// Bir cihaza hangi adresten, hangi anahtarla bağlanılacağı. Uygulamanın içinde ikisi de yoktur: cihazın ekranındaki
+/// kodla bir kez gelir, yalnız bu telefonun Anahtar Zinciri'nde durur (yedeğe ve başka telefona geçmez).
+/// Bildirim eki de bu dosyayı kullanır: Android'in şifreli bildirimini açmak için.
 struct Bag: Codable, Equatable {
     let adres: URL, anahtar: String
+    var parmak: String? = nil  // Android'in kendi sertifikasının özeti; başka sertifikaya konuşulmaz
 
     private static let kilit = NSLock()
-    private static var bellek: Bag?
-    private static let yer: [CFString: Any] = [kSecClass: kSecClassGenericPassword, kSecAttrService: "bag", kSecAttrAccount: "bilgisayar"]
+    private static var bellek: [String: Bag] = [:]
 
-    static var simdiki: Bag? {
+    /// "bilgisayar", "android"; kesilmiş ama cihaza henüz söylenememiş bağ: "kes-android"
+    private static func yer(_ ad: String) -> [CFString: Any] { [kSecClass: kSecClassGenericPassword, kSecAttrService: "bag", kSecAttrAccount: ad] }
+
+    static func al(_ t: Tur) -> Bag? { al(t.rawValue) ?? deneme(t) }
+    static func kesilecek(_ t: Tur) -> Bag? { al("kes-" + t.rawValue) }
+
+    private static func al(_ ad: String) -> Bag? {
         kilit.lock()
         defer { kilit.unlock() }
-        if bellek == nil { bellek = oku() ?? deneme }
-        return bellek
-    }
-
-    private static func oku() -> Bag? {
+        if let b = bellek[ad] { return b }
         var c: CFTypeRef?
-        guard SecItemCopyMatching(yer.merging([kSecReturnData: true]) { a, _ in a } as CFDictionary, &c) == errSecSuccess, let d = c as? Data else { return nil }
-        return try? JSONDecoder().decode(Bag.self, from: d)
+        guard SecItemCopyMatching(yer(ad).merging([kSecReturnData: true]) { a, _ in a } as CFDictionary, &c) == errSecSuccess, let d = c as? Data else { return nil }
+        bellek[ad] = try? JSONDecoder().decode(Bag.self, from: d)
+        return bellek[ad]
     }
 
-    static func sakla(_ b: Bag) -> Bool {
+    static func sakla(_ b: Bag, _ t: Tur) -> Bool { sakla(b, t.rawValue) }
+
+    private static func sakla(_ b: Bag, _ ad: String) -> Bool {
         guard let d = try? JSONEncoder().encode(b) else { return false }
         kilit.lock()
         defer { kilit.unlock() }
         // ilk kilit açılışından sonra: Siri ve bildirim ekran kilitliyken de çalışır
         let ek: [CFString: Any] = [kSecValueData: d, kSecAttrAccessible: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]
-        var sonuc = SecItemUpdate(yer as CFDictionary, ek as CFDictionary)  // yazılamazsa eski bağ kalsın diye önce silinmez
-        if sonuc == errSecItemNotFound { sonuc = SecItemAdd(yer.merging(ek) { a, _ in a } as CFDictionary, nil) }
+        var sonuc = SecItemUpdate(yer(ad) as CFDictionary, ek as CFDictionary)  // yazılamazsa eski bağ kalsın diye önce silinmez
+        if sonuc == errSecItemNotFound { sonuc = SecItemAdd(yer(ad).merging(ek) { a, _ in a } as CFDictionary, nil) }
         guard sonuc == errSecSuccess else { return false }
-        bellek = b
+        bellek[ad] = b
         return true
     }
 
-    /// pckumanda://bagla?adres=…&kod=…  Yalnız Tailscale adresi: başka bir bağlantı uygulamayı yabancı bilgisayara çeviremez
-    static func coz(_ u: URL) -> (adres: URL, kod: String)? {
-        guard u.scheme == "pckumanda", u.host == "bagla", let p = URLComponents(url: u, resolvingAgainstBaseURL: false)?.queryItems,
-              let a = p.first(where: { $0.name == "adres" })?.value, let kod = p.first(where: { $0.name == "kod" })?.value, !kod.isEmpty,
-              let c = URLComponents(string: a), let ad = c.host?.lowercased(), let adres = c.url,
-              c.user == nil, c.password == nil, c.path.isEmpty, c.query == nil, c.fragment == nil else { return nil }
-        if c.scheme == "https", ad.hasSuffix(".ts.net") { return (adres, kod) }
-        #if DEBUG
-        if ad == "localhost" { return (adres, kod) }
-        #endif
-        return nil
+    private static func sil(_ ad: String) {
+        kilit.lock()
+        defer { kilit.unlock() }
+        SecItemDelete(yer(ad) as CFDictionary)
+        bellek[ad] = nil
     }
 
-    static func bagla(_ adres: URL, _ kod: String) async throws {
-        struct Cevap: Decodable { let anahtar: String }
-        let veri = try await Baglanti.gonder(Baglanti.istek("esle", ["kod": kod], Bag(adres: adres, anahtar: "")))
-        guard let c = try? JSONDecoder().decode(Cevap.self, from: veri), !c.anahtar.isEmpty else { throw Hata(mesaj: "Bilgisayardan anlaşılmayan cevap geldi") }
-        guard sakla(Bag(adres: adres, anahtar: c.anahtar)) else { throw Hata(mesaj: "Telefona kaydedilemedi, yeniden deneyin") }
+    /// Telefondan hemen silinir; cihaza söylenene kadar ayrı yerde bekler
+    static func kes(_ t: Tur) {
+        if let b = al(t) { _ = sakla(b, "kes-" + t.rawValue) }
+        sil(t.rawValue)
+        #if DEBUG
+        kesilenler.insert(t)
+        #endif
+    }
+
+    static func kesildi(_ t: Tur) { sil("kes-" + t.rawValue) }
+
+    static func ozet(_ d: Data) -> Data { Data(SHA256.hash(data: d)) }
+
+    /// Android'in bildirimi: şifresi anahtarın özetinden çıkar, onu yalnız iki telefon bilir. Döner: başlık, yazı
+    static func bildirimAc(_ sifreli: String, anahtar: String) -> (baslik: String, yazi: String)? {
+        struct Yazi: Decodable { let baslik, yazi: String }
+        let onalti = ozet(Data(anahtar.utf8)).map { String(format: "%02x", $0) }.joined()
+        guard let d = Data(base64Encoded: sifreli), let kutu = try? AES.GCM.SealedBox(combined: d),
+              let acik = try? AES.GCM.open(kutu, using: SymmetricKey(data: ozet(Data(("bildirim:" + onalti).utf8)))),
+              let y = try? JSONDecoder().decode(Yazi.self, from: acik) else { return nil }
+        return (y.baslik, y.yazi)
     }
 
     #if DEBUG
-    /// Sanal iPhone denemeleri uydurma bilgisayara bağlı başlar
-    private static var deneme: Bag? {
-        ProcessInfo.processInfo.environment["BAGSIZ"] == nil ? Bag(adres: URL(string: "http://localhost:8898")!, anahtar: "deneme") : nil
+    private static var kesilenler: Set<Tur> = []
+    /// Sanal iPhone denemeleri uydurma cihazlara bağlı başlar
+    private static func deneme(_ t: Tur) -> Bag? {
+        let ortam = ProcessInfo.processInfo.environment
+        guard !kesilenler.contains(t), ortam["BAGSIZ"] == nil, t == .bilgisayar || ortam["ANDROID"] != nil else { return nil }
+        return Bag(adres: URL(string: t == .android ? "http://localhost:8899" : "http://localhost:8898")!, anahtar: "deneme")
     }
     #else
-    private static let deneme: Bag? = nil
+    private static func deneme(_: Tur) -> Bag? { nil }
     #endif
 }

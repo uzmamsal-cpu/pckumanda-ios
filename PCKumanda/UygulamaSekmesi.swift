@@ -6,7 +6,7 @@ struct UygulamaListesi: View {
     @EnvironmentObject private var m: Merkez
     @State private var d: Uygulamalar?
     @State private var engel: String?
-    @State private var haber = Haberci.ortak.acik
+    @State private var haber = Haberci.ortak.acik(.bilgisayar)
     @State private var duzenler = Duzenler.oku()
     @State private var yeniDuzen = false
     @AppStorage("sik") private var sikVeri = Data()  // ad → bu telefondan kaç kez açıldı
@@ -110,7 +110,7 @@ struct UygulamaListesi: View {
     }
 
     private func tazele() async {
-        haber = Haberci.ortak.acik
+        haber = Haberci.ortak.acik(.bilgisayar)
         engel = await m.tazele {
             let yeni: Uygulamalar = try await Baglanti.al("uygulama")
             if yeni != d { d = yeni }
@@ -128,9 +128,9 @@ struct UygulamaListesi: View {
     }
 
     private func haberSec(_ u: Uygulamalar.Acik, _ ac: Bool) async throws {
-        if ac, !Haberci.ortak.acik { try await Haberci.ortak.ac() }
+        if ac, !Haberci.ortak.acik(.bilgisayar) { try await Haberci.ortak.ac(.bilgisayar) }
         let c: Kalan = try await Baglanti.al("haberli", ["pid": u.pid, "ac": ac])
-        if c.kalan == 0 { Haberci.ortak.kapat() }
+        if c.kalan == 0 { Haberci.ortak.kapat(.bilgisayar) }
         m.bildir(ac ? u.ad + " kapanınca bildirim gelecek" : u.ad + " bildirimi kapandı")
         await tazele()
     }

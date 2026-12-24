@@ -44,51 +44,113 @@ final class Temsilci: NSObject, UIApplicationDelegate {
 
 struct Ana: View {
     @EnvironmentObject private var m: Merkez
-    @State private var bagli = Bag.simdiki != nil
+    @Environment(\.scenePhase) private var evre
+    @AppStorage("cihaz") private var secili = Tur.bilgisayar
+    @State private var bagli = Set(Tur.allCases.filter { Bag.al($0) != nil })
+    @State private var ekle = false
+    @State private var liste = false
+
+    private var acik: Tur? { bagli.contains(secili) ? secili : bagli.first }
 
     var body: some View {
         Group {
-            if bagli {
-                TabView {
-                    EkranSekmesi().tabItem { Label("Ekran", systemImage: "display") }
-                    SesSekmesi().tabItem { Label("Ses", systemImage: "speaker.wave.2") }
-                    PanoSekmesi().tabItem { Label("Pano", systemImage: "music.note.list") }
-                    GucSekmesi().tabItem { Label("Güç", systemImage: "power") }
+            if let acik {
+                VStack(spacing: 0) {
+                    ustCubuk(acik)
+                    if acik == .android {
+                        AndroidSayfasi()
+                    } else {
+                        TabView {
+                            EkranSekmesi().tabItem { Label("Ekran", systemImage: "display") }
+                            SesSekmesi().tabItem { Label("Ses", systemImage: "speaker.wave.2") }
+                            PanoSekmesi().tabItem { Label("Pano", systemImage: "music.note.list") }
+                            GucSekmesi().tabItem { Label("Güç", systemImage: "power") }
+                        }
+                    }
                 }
             } else {
-                BagSayfasi { bagla($0, kameradan: true) }
+                bagSayfasi
             }
         }
-        .onOpenURL { bagla($0) }
-        .onReceive(NotificationCenter.default.publisher(for: Baglanti.dustu).receive(on: RunLoop.main)) { _ in bagli = false }
-        .overlay(alignment: .bottom) {
-            if let y = m.yazi {
-                Text(y).multilineTextAlignment(.center).foregroundColor(Color(.systemBackground))
-                    .padding(.horizontal, 18).padding(.vertical, 12).background(Color(.label).opacity(0.92), in: RoundedRectangle(cornerRadius: 18))
-                    .padding(.horizontal, 20).padding(.bottom, 70).allowsHitTesting(false).transition(.move(edge: .bottom).combined(with: .opacity))
+        .sheet(isPresented: $ekle) { bagSayfasi.sorular().environmentObject(m) }
+        .sheet(isPresented: $liste) { BagliCihazlar(bagli: $bagli).environmentObject(m) }
+        .onOpenURL { u in
+            guard let d = Davet(u) else { return m.bildir("Bu kod PC Kumanda'nın değil") }
+            let ustte = ekle || liste
+            (ekle, liste) = (false, false)
+            Task {
+                if ustte { try? await Task.sleep(nanoseconds: 800_000_000) }  // açık sayfa kapanmadan soru gösterilemez
+                bagla(d)
             }
         }
-        .animation(.spring(response: 0.3, dampingFraction: 0.85), value: m.yazi)
-        .alert(m.soru?.baslik ?? "", isPresented: Binding(get: { m.soru != nil }, set: { _ in }), presenting: m.soru) { s in
-            Button("Vazgeç", role: .cancel) { m.cevapla(false) }
-            Button(s.dugme, role: .destructive) { m.cevapla(true) }
-        } message: { s in Text(s.mesaj) }
+        .onReceive(NotificationCenter.default.publisher(for: Baglanti.dustu).receive(on: RunLoop.main)) { n in
+            guard let t = n.object as? Tur, bagli.remove(t) != nil else { return }
+            m.bildir(t.ad + " bu iPhone'un bağlantısını kesmiş")
+        }
+        .task(id: evre) { if evre == .active { await Kesme.bekleyenleriYolla() } }
+        .sorular(!ekle && !liste)
     }
 
-    /// Kod uygulamanın kendi kamerasıyla okutulduysa sormadan bağlanır; dışarıdan gelen bağlantı hep sorar
-    private func bagla(_ u: URL, kameradan: Bool = false) {
-        guard let b = Bag.coz(u) else { return m.bildir("Bu kod PC Kumanda'nın değil") }
+    private var bagSayfasi: some View {
+        BagSayfasi(baglan: { bagla($0, elden: $1) }, yanlisKod: { m.bildir("Adres ya da kod PC Kumanda'nın değil") })
+    }
+
+    private func ustCubuk(_ acik: Tur) -> some View {
+        Menu {
+            Picker("Cihaz", selection: $secili) { ForEach(Tur.allCases.filter(bagli.contains)) { Label($0.ad, systemImage: $0.simge).tag($0) } }
+            Button { ekle = true } label: { Label("Cihaz ekle", systemImage: "plus") }
+            Button { liste = true } label: { Label("Bağlı cihazlar", systemImage: "link") }
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: acik.simge)
+                Text(acik.ad)
+                Image(systemName: "chevron.down").font(.caption.weight(.bold))
+            }.font(.headline).foregroundColor(.primary).padding(.horizontal, 16).frame(minHeight: 44).contentShape(Rectangle())
+        }
+        .accessibilityLabel("Cihaz: " + acik.ad).frame(maxWidth: .infinity).background(Color(.systemGroupedBackground).ignoresSafeArea(edges: .top))
+    }
+
+    /// Kod uygulamanın içinde okutulduysa ya da yazıldıysa sormadan bağlanır; dışarıdan gelen bağlantı hep sorar
+    private func bagla(_ d: Davet, elden: Bool = false) {
         m.yap {
-            let yeni = b.adres.host ?? "", eski = Bag.simdiki?.adres.host
+            let yeni = d.adres.host ?? "", eski = Bag.al(d.tur)?.adres.host
             let baska = eski != nil && eski != yeni  // .ts.net adresi herkes alabilir: gelen bir bağlantı telefonu yabancıya çevirmesin
-            if baska || !kameradan {
-                guard await m.sor(baska ? "BAŞKA bir bilgisayar!" : "Bu bilgisayara bağlanılsın mı?",
-                                  baska ? "Şimdiki: \(eski!)\nYeni: \(yeni)\n\nKodu kendi bilgisayarınızın ekranından okutmadıysanız Vazgeç'e basın." : yeni, "Bağlan") else { return }
+            if baska || !elden {
+                guard await m.sor(baska ? "BAŞKA bir \(d.tur == .android ? "Android" : "bilgisayar")!" : d.tur.yonelme + " bağlanılsın mı?",
+                                  baska ? "Şimdiki: \(eski!)\nYeni: \(yeni)\n\nKodu kendi cihazınızın ekranından almadıysanız Vazgeç'e basın." : yeni, "Bağlan") else { return }
             }
-            try await Bag.bagla(b.adres, b.kod)
-            bagli = true
+            try await d.bagla()
+            bagli.insert(d.tur)
+            secili = d.tur
+            ekle = false
             m.bildir("Bağlandı ✓")
-            Haberci.ortak.hazirla()  // bildirimler yeni bağla sürsün
+            if d.tur == .android { try await Haberci.ortak.ac(.android) } else { Haberci.ortak.hazirla() }  // bildirimler yeni bağla sürsün
         }
     }
+}
+
+/// Sorular ve kısa yazılar: açılan her sayfa kendi üstünde gösterir
+private struct Sorular: ViewModifier {
+    @EnvironmentObject private var m: Merkez
+    let etkin: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .overlay(alignment: .bottom) {
+                if let y = m.yazi {
+                    Text(y).multilineTextAlignment(.center).foregroundColor(Color(.systemBackground))
+                        .padding(.horizontal, 18).padding(.vertical, 12).background(Color(.label).opacity(0.92), in: RoundedRectangle(cornerRadius: 18))
+                        .padding(.horizontal, 20).padding(.bottom, 70).allowsHitTesting(false).transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+            }
+            .animation(.spring(response: 0.3, dampingFraction: 0.85), value: m.yazi)
+            .alert(m.soru?.baslik ?? "", isPresented: Binding(get: { etkin && m.soru != nil }, set: { _ in }), presenting: m.soru) { s in
+                Button("Vazgeç", role: .cancel) { m.cevapla(false) }
+                Button(s.dugme, role: .destructive) { m.cevapla(true) }
+            } message: { s in Text(s.mesaj) }
+    }
+}
+
+extension View {
+    func sorular(_ etkin: Bool = true) -> some View { modifier(Sorular(etkin: etkin)) }
 }

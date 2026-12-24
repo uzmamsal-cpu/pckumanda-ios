@@ -253,7 +253,7 @@ final class Denemeler: XCTestCase {
         guard #available(iOS 16.4, *) else { return }
         app.launchEnvironment["BAGSIZ"] = "1"
         app.launch()
-        gor(app.staticTexts["Telefonu bağla"], 60)
+        gor(app.staticTexts["Cihaz bağla"], 60)
         let izin = ana.alerts.buttons.element(boundBy: 1)
         if izin.waitForExistence(timeout: 5) { izin.tap() }  // kamera
         cek("00-bagsiz")
@@ -277,6 +277,78 @@ final class Denemeler: XCTestCase {
         onayla("Vazgeç")
         try await bekle(2)
         gor(ekran1)
+        // Android de bağlanır, bildirimi şifreli gelir
+        app.open(URL(string: "pckumanda://bagla?adres=http%3A%2F%2Flocalhost%3A8899&kod=dogru&parmak=" + String(repeating: "A", count: 43))!)
+        onayla("Bağlan")
+        gor(app.otherElements["Android ekranı"], 30)
+        if izin.waitForExistence(timeout: 5) { izin.tap() }  // bildirim izni
+        try await bekle(3)
+        cek("04-android")
+        try await gitti(#"["bildirim", {"cihaz": "deneme"}]"#)
+        app.terminate()
+        try await sunucu("androidhaber")
+        gor(ana.staticTexts["WhatsApp · Ayşe"], 15)
+        cek("05-android-bildirimi")
+    }
+
+    @MainActor func test9Android() async throws {
+        app.launchEnvironment["ANDROID"] = "1"
+        app.launch()
+        gor(app.buttons["Cihaz: Bilgisayar"], 60)
+        app.buttons["Cihaz: Bilgisayar"].tap()
+        gor(app.collectionViews.buttons["Android"])
+        cek("90-menu")
+        app.collectionViews.buttons["Android"].tap()
+        let e = app.otherElements["Android ekranı"]
+        gor(e)
+        try await bekle(5)
+        cek("91-android")
+        let h = try await hiz()
+        XCTAssertGreaterThan(h["son"]!, 30, "Android videosu gelmiyor")
+        e.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        e.swipeUp()
+        try await bekle(1)
+        for parca in [#""is": "bas""#, #""is": "git""#, #""is": "birak""#] { try await gitti(#"["dokun", {"ekran": 0, "# + parca) }
+        app.buttons["Ana ekran"].tap()
+        app.buttons["Yazı yaz"].tap()
+        gor(app.alerts.textFields.firstMatch)
+        app.alerts.textFields.firstMatch.typeText("merhaba")
+        onayla("Yaz")
+        try await sunucu("durum/akilitli")
+        gor(app.staticTexts["Android kilitli"])
+        app.buttons["7"].tap()
+        app.buttons["Tamam"].tap()
+        cek("92-kilitli")
+        try await bekle(1)
+        for parca in [#"["tus", {"tus": "ana"}]"#, #"["yazi", {"metin": "merhaba"}]"#, #"["tus", {"tus": "7"}], ["tus", {"tus": "tamam"}]"#] { try await gitti(parca) }
+        try await sunucu("sifirla")
+        sekme("Bildirimler")
+        gor(app.staticTexts["Bu iPhone'a da gelsin"])
+        try await bekle(2)
+        cek("93-bildirimler")
+        app.buttons["Cihaz: Android"].tap()
+        app.collectionViews.buttons["Bağlı cihazlar"].tap()
+        let ikili = app.buttons["Bilgisayar ve Android bağlantısını kes"]
+        gor(ikili)
+        cek("94-cihazlar")
+        ikili.tap()
+        onayla("Kes")
+        try await bekle(2)
+        XCTAssertFalse(ikili.exists, "ayrıldıktan sonra da bağlı görünüyor")
+        try await gitti(#"["cihazlar", {"kes": "android"}], ["cihazlar", {"kes": "pc"}]"#)
+        try await sunucu("durum/kopuk")
+        app.buttons["Android bağlantısını kes"].tap()  // ulaşılamazken de kesilir
+        onayla("Kes")
+        try await bekle(2)
+        XCTAssertFalse(app.buttons["Android bağlantısını kes"].exists)
+        try await sunucu("sifirla")
+        XCUIDevice.shared.press(.home)
+        try await bekle(2)
+        app.activate()
+        try await bekle(3)
+        try await gitti(#"["cihazlar", {"kes": "iphone"}]"#)  // sonradan söylendi
+        app.buttons["Bitti"].tap()
+        gor(app.buttons["Cihaz: Bilgisayar"])
     }
 
     @MainActor func test7BildirimUygulamaKapaliyken() async throws {

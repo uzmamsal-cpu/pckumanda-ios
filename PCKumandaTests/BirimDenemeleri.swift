@@ -34,7 +34,7 @@ final class BirimDenemeleri: XCTestCase {
         func coz(_ a: String, _ kod: String = "k") -> String? {
             var c = URLComponents(string: "pckumanda://bagla")!
             c.queryItems = [URLQueryItem(name: "adres", value: a), URLQueryItem(name: "kod", value: kod)]
-            return Bag.coz(c.url!)?.adres.absoluteString
+            return Davet(c.url!)?.adres.absoluteString
         }
         XCTAssertEqual(coz("https://pc.agim.ts.net:8798"), "https://pc.agim.ts.net:8798")
         for kotu in ["http://pc.agim.ts.net:8798", "https://kotu.com", "https://pc.ts.net.kotu.com", "https://kotuts.net", "https://pc.ts.net@kotu.com",
@@ -42,7 +42,40 @@ final class BirimDenemeleri: XCTestCase {
             XCTAssertNil(coz(kotu), kotu)
         }
         XCTAssertNil(coz("https://pc.agim.ts.net:8798", ""))
-        XCTAssertNil(Bag.coz(URL(string: "pckumanda://baska?adres=https%3A%2F%2Fpc.agim.ts.net&kod=k")!))
+        XCTAssertNil(Davet(URL(string: "pckumanda://baska?adres=https%3A%2F%2Fpc.agim.ts.net&kod=k")!))
+        XCTAssertNil(coz("https://100.101.102.103:8799"), "karedeki Android adresinde parmak izi şart")
+    }
+
+    func testElleYazilanAdres() {
+        func yaz(_ a: String) -> String? { Davet(yazilan: a, kod: " abc ").map { "\($0.tur.rawValue) \($0.adres.absoluteString) \($0.kod)" } }
+        XCTAssertEqual(yaz(" PC.agim.ts.net "), "bilgisayar https://pc.agim.ts.net:8798 ABC")
+        XCTAssertEqual(yaz("pc.agim.ts.net:8798"), "bilgisayar https://pc.agim.ts.net:8798 ABC")
+        XCTAssertEqual(yaz("100.101.102.103"), "android https://100.101.102.103:8799 ABC")
+        for kotu in ["192.168.1.5", "100.63.1.1", "100.128.1.1", "100.64.1", "100.64.1.1.1", "kotu.com", "http://100.64.1.1", "8.8.8.8", ""] { XCTAssertNil(yaz(kotu), kotu) }
+    }
+
+    /// Android'in sertifikası ezberdekiyle aynı değilse hiçbir şey gönderilmez
+    func testSertifikaEzberi() async throws {
+        defer { Bag.kes(.android); Bag.kesildi(.android) }
+        let parmak = String(decoding: try await URLSession.shared.data(from: URL(string: "http://localhost:8898/parmak")!).0, as: UTF8.self)
+        func kare(_ p: String) -> Davet { Davet(URL(string: "pckumanda://bagla?adres=https%3A%2F%2Flocalhost%3A8900&kod=dogru&parmak=" + p)!)! }
+        do { try await kare(String(repeating: "A", count: 43)).bagla(); XCTFail("yabancı sertifikaya bağlandı") } catch let h as Hata { XCTAssertTrue(h.kopuk) }
+        XCTAssertNil(Bag.al(.android))
+        for d in [kare(parmak), Davet(yazilan: "https://localhost:8900", kod: "dogru")!] {
+            try await d.bagla()
+            XCTAssertEqual(Bag.al(.android)?.parmak, parmak)
+            let _: AndroidDurum = try await Baglanti.al("durum", nil, .android)
+        }
+        XCTAssertTrue(Bag.sakla(Bag(adres: URL(string: "https://127.0.0.1:8900")!, anahtar: "deneme", parmak: String(repeating: "B", count: 43)), .android))
+        do { try await Baglanti.iste("durum", nil, .android); XCTFail("sertifika değişince de konuştu") } catch let h as Hata { XCTAssertTrue(h.kopuk) }
+    }
+
+    func testSifreliBildirim() {
+        let s = "AAECAwQFBgcICQoLNgshjFJOZxQcYaytp01LefPWp7WkPvUNy3HDV5efUIyXV5c516D3B/gWIG/MN2XyWmIrrz8RtmVjxHHkLPGflnHFmmhV2qMsFaLRn5hAhBM51NTaIjjB"
+        XCTAssertEqual(Bag.bildirimAc(s, anahtar: "deneme")?.baslik, "WhatsApp · Ayşe")
+        XCTAssertEqual(Bag.bildirimAc(s, anahtar: "deneme")?.yazi, "Yarın geliyor musunuz? 😀")
+        XCTAssertNil(Bag.bildirimAc(s, anahtar: "baska"))
+        XCTAssertNil(Bag.bildirimAc("bozuk", anahtar: "deneme"))
     }
 
     func testBirikenFareHareketleriBirlesir() {

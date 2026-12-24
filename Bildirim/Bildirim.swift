@@ -1,0 +1,13 @@
+import UserNotifications
+
+/// Android'in bildirimi Apple'dan şifreli geçer; yazısı burada, telefonda açılır. Açılamazsa Apple'dan gelen kısa hali görünür.
+final class Bildirim: UNNotificationServiceExtension {
+    override func didReceive(_ istek: UNNotificationRequest, withContentHandler bitti: @escaping (UNNotificationContent) -> Void) {
+        guard let icerik = istek.content.mutableCopy() as? UNMutableNotificationContent, let sifreli = icerik.userInfo["sifreli"] as? String,
+              let bag = Bag.al(.android), let y = Bag.bildirimAc(sifreli, anahtar: bag.anahtar) else { return bitti(istek.content) }
+        icerik.title = y.baslik
+        icerik.body = y.yazi
+        icerik.threadIdentifier = "android"
+        bitti(icerik)
+    }
+}

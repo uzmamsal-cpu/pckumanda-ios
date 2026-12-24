@@ -2,26 +2,30 @@ import Foundation
 
 struct Hata: Error {
     let mesaj: String
-    var kopuk = false
+    var kopuk = false, dustu = false
 }
 
-/// Anahtar yalnız bağlı bilgisayara gider: yönlendirme izlenmez
+/// Anahtar yalnız bağlı cihaza gider: yönlendirme izlenmez, Android'in sertifikası ezberdekiyle karşılaştırılır
 private final class Yonlenmez: NSObject, URLSessionTaskDelegate {
     func urlSession(_: URLSession, task _: URLSessionTask, willPerformHTTPRedirection _: HTTPURLResponse, newRequest _: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
         completionHandler(nil)
     }
+
+    func urlSession(_: URLSession, task _: URLSessionTask, didReceive soru: URLAuthenticationChallenge, completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
+        Kimlik.denetle(soru, completionHandler)
+    }
 }
 
 enum Baglanti {
-    static let dustu = Notification.Name("bagDustu")  // başka telefon bağlandı: kare kod yeniden okutulmalı
+    static let dustu = Notification.Name("bagDustu")  // cihaz bu telefonu artık tanımıyor: kod yeniden okutulmalı. object: Tur
     static let oturum: URLSession = {
         let a = URLSessionConfiguration.ephemeral
         a.timeoutIntervalForRequest = 15
         return URLSession(configuration: a, delegate: Yonlenmez(), delegateQueue: nil)
     }()
 
-    static func istek(_ uc: String, _ govde: [String: Any]? = nil, _ bag: Bag? = Bag.simdiki) throws -> URLRequest {
-        guard let bag else { throw Hata(mesaj: "Telefon bilgisayara bağlı değil") }
+    static func istek(_ uc: String, _ govde: [String: Any]? = nil, _ bag: Bag? = Bag.al(.bilgisayar)) throws -> URLRequest {
+        guard let bag else { throw Hata(mesaj: "Bu cihaza bağlı değilsiniz") }
         var i = URLRequest(url: bag.adres.appendingPathComponent("api/" + uc))
         i.setValue("1", forHTTPHeaderField: "X-Aktar")
         i.setValue(bag.anahtar, forHTTPHeaderField: "X-Anahtar")
@@ -33,12 +37,12 @@ enum Baglanti {
     }
 
     @discardableResult
-    static func iste(_ uc: String, _ govde: [String: Any]? = nil) async throws -> Data {
-        try await gonder(istek(uc, govde))
+    static func iste(_ uc: String, _ govde: [String: Any]? = nil, _ tur: Tur = .bilgisayar) async throws -> Data {
+        try await gonder(istek(uc, govde, Bag.al(tur)), tur)
     }
 
-    static func gonder(_ i: URLRequest) async throws -> Data {
-        let koptu = Hata(mesaj: i.httpBody == nil ? "Bilgisayara ulaşılamıyor" : "Bağlantı koptu, işlem yapılmamış olabilir", kopuk: true)
+    static func gonder(_ i: URLRequest, _ tur: Tur = .bilgisayar) async throws -> Data {
+        let koptu = Hata(mesaj: i.httpBody == nil ? tur.yonelme + " ulaşılamıyor" : "Bağlantı koptu, işlem yapılmamış olabilir", kopuk: true)
         guard let (veri, cevap) = try? await oturum.data(for: i) else {
             if Task.isCancelled { throw CancellationError() }
             throw koptu
@@ -47,19 +51,34 @@ enum Baglanti {
         case 200..<300: return veri
         case 502: throw koptu  // Tailscale var, bilgisayardaki program cevap vermiyor
         case 401:
-            if i.value(forHTTPHeaderField: "X-Anahtar") == Bag.simdiki?.anahtar { NotificationCenter.default.post(name: dustu, object: nil) }  // eski anahtarla yoldaki istek sayılmaz
-            throw Hata(mesaj: "Telefon bilgisayara bağlı değil")
+            if i.value(forHTTPHeaderField: "X-Anahtar") == Bag.al(tur)?.anahtar { NotificationCenter.default.post(name: dustu, object: tur) }  // eski anahtarla yoldaki istek sayılmaz
+            throw Hata(mesaj: tur.yonelme + " bağlı değilsiniz", dustu: true)
         default: throw Hata(mesaj: String(decoding: veri, as: UTF8.self))
         }
     }
 
-    static func al<T: Decodable>(_ uc: String, _ govde: [String: Any]? = nil) async throws -> T {
-        let veri = try await iste(uc, govde)
-        do { return try JSONDecoder().decode(T.self, from: veri) } catch { throw Hata(mesaj: "Bilgisayardan anlaşılmayan cevap geldi") }
+    static func al<T: Decodable>(_ uc: String, _ govde: [String: Any]? = nil, _ tur: Tur = .bilgisayar) async throws -> T {
+        let veri = try await iste(uc, govde, tur)
+        do { return try JSONDecoder().decode(T.self, from: veri) } catch { throw Hata(mesaj: tur.ayrilma + " anlaşılmayan cevap geldi") }
     }
 }
 
-// MARK: bilgisayarın cevapları
+// MARK: cihazların cevapları
+
+struct Cihazlar: Decodable, Equatable {
+    struct Cihaz: Decodable, Equatable { let tur, ad: String }
+    let cihazlar: [Cihaz]
+}
+
+struct AndroidDurum: Decodable, Equatable { let ad: String, en: Double, boy: Double, kilitli, ekran, dokunma, bildirim: Bool }
+
+struct AndroidHaberleri: Decodable, Equatable {
+    struct Haber: Decodable, Equatable, Identifiable {
+        let no: Int, uygulama, baslik, yazi, saat: String
+        var id: Int { no }
+    }
+    let haberler: [Haber]
+}
 
 struct Ekranlar: Decodable { let ekranlar: [[Double]] }
 struct Sonuc: Decodable { let sonuc: String }

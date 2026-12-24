@@ -46,7 +46,7 @@ enum Akis {
 
 /// Bir ekranın canlı videosu: bilgisayardan alır, donanım çözücüye verir, koparsa yeniden bağlanır.
 final class Yayin: NSObject, URLSessionDataDelegate {
-    let uc: String
+    let uc: String, tur: Tur
     private let katman: AVSampleBufferDisplayLayer
     private let kuyruk = DispatchQueue(label: "yayin", qos: .userInteractive)  // aşağıdaki değişkenlere yalnız burada dokunulur
     private var oturum: URLSession!
@@ -60,15 +60,16 @@ final class Yayin: NSObject, URLSessionDataDelegate {
     private var gosterilen: UInt32 = 0, bildirilen: UInt32 = 0
     private var haberYolda = false, bitti = false, ara = 1.0
 
-    init(_ uc: String, _ katman: AVSampleBufferDisplayLayer) {
+    init(_ uc: String, _ tur: Tur, _ katman: AVSampleBufferDisplayLayer) {
         self.uc = uc
+        self.tur = tur
         self.katman = katman
         super.init()
         let sira = OperationQueue()
         sira.underlyingQueue = kuyruk
         sira.maxConcurrentOperationCount = 1
         let ayar = URLSessionConfiguration.ephemeral
-        ayar.timeoutIntervalForRequest = 5  // kare hiç durmaz; susmuşsa bağlantı ölmüştür
+        ayar.timeoutIntervalForRequest = 5  // kare ya da "yaşıyorum" hiç durmaz; susmuşsa bağlantı ölmüştür
         oturum = URLSession(configuration: ayar, delegate: self, delegateQueue: sira)
         let s = DispatchSource.makeTimerSource(queue: kuyruk)
         s.schedule(deadline: .now() + 0.1, repeating: 0.1)
@@ -97,7 +98,7 @@ final class Yayin: NSObject, URLSessionDataDelegate {
         gosterilen = 0
         bildirilen = 0
         katman.flush()
-        guard let istek = try? Baglanti.istek("yayin/\(uc)/\(kimlik)") else { return }
+        guard let istek = try? Baglanti.istek("yayin/\(uc)/\(kimlik)", nil, Bag.al(tur)) else { return }
         gorev = oturum.dataTask(with: istek)
         gorev?.resume()
     }
@@ -109,7 +110,7 @@ final class Yayin: NSObject, URLSessionDataDelegate {
     }
 
     private func haberVer() {  // bilgisayar hızı buna göre ayarlar: telefon yetişemezse kare atlar
-        guard !haberYolda, gosterilen > bildirilen, var istek = try? Baglanti.istek("yayin", ["id": kimlik, "no": Int(gosterilen)]) else { return }
+        guard !haberYolda, gosterilen > bildirilen, var istek = try? Baglanti.istek("yayin", ["id": kimlik, "no": Int(gosterilen)], Bag.al(tur)) else { return }
         istek.timeoutInterval = 3
         haberYolda = true
         bildirilen = gosterilen
@@ -123,6 +124,10 @@ final class Yayin: NSObject, URLSessionDataDelegate {
         completionHandler(nil)
     }
 
+    func urlSession(_: URLSession, task _: URLSessionTask, didReceive soru: URLAuthenticationChallenge, completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
+        Kimlik.denetle(soru, completionHandler)
+    }
+
     func urlSession(_: URLSession, dataTask _: URLSessionDataTask, didReceive cevap: URLResponse, completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
         let kod = (cevap as? HTTPURLResponse)?.statusCode
         ara = kod == 401 || kod == 403 ? 20 : 1  // bu telefon artık bağlı değil: bilgisayarı yormasın
@@ -131,7 +136,7 @@ final class Yayin: NSObject, URLSessionDataDelegate {
 
     func urlSession(_: URLSession, dataTask gorev: URLSessionDataTask, didReceive veri: Data) {
         kalan.append(veri)
-        for k in Akis.kareler(&kalan) {
+        for k in Akis.kareler(&kalan) where !k.veri.isEmpty {  // boş: Android'in ekranı kıpırdamıyor, bağlantı yaşıyor
             guard goster(k.veri) else {  // çözücü bozuldu: yeni ana kareyle baştan
                 gorev.cancel()
                 return
@@ -202,11 +207,11 @@ final class CanliGorunum: UIView {
     private var yayin: Yayin?
 
     /// nil: durur, son görüntü ekranda kalır
-    func ayarla(_ uc: String?) {
+    func ayarla(_ uc: String?, _ tur: Tur = .bilgisayar) {
         guard uc != yayin?.uc, let katman = layer as? AVSampleBufferDisplayLayer else { return }
         yayin?.dur()
         katman.preventsDisplaySleepDuringVideoPlayback = false
-        yayin = uc.map { Yayin($0, katman) }
+        yayin = uc.map { Yayin($0, tur, katman) }
     }
 
     deinit { yayin?.dur() }
