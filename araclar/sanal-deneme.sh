@@ -21,8 +21,6 @@ for KAC in 1 2; do # sınayıcı bazen hiç açılmıyor (bulut aksaklığı)
   xcrun xcresulttool export attachments --path deneme/testler$KAC.xcresult --output-path deneme/ekran$KAC || true
   [ $SONUC = 0 ] || grep -q "Test Case .* failed" deneme/testler$KAC.txt && break # gerçek hata: baştan koşmak yalnız süre yer
 done
-# bildirim eki: çalıştı mı, düştü mü
-xcrun simctl spawn "$CIHAZ" log show --last 90m --style compact --info --predicate 'process == "Bildirim" OR eventMessage CONTAINS "com.pckumanda.app.bildirim" OR (process == "SpringBoard" AND category CONTAINS "ervice")' 2>/dev/null | cut -c1-600 | tail -400 > deneme/ek.txt
 cp ~/Library/Logs/DiagnosticReports/*Bildirim* ~/Library/Logs/DiagnosticReports/*PCKumanda* deneme/ 2>/dev/null
 kill $SUNUCU
 exit $SONUC

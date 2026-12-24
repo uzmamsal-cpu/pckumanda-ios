@@ -40,7 +40,7 @@ def isle(s, android):
     boy = int(s.headers.get("Content-Length") or 0)
     if uc == "GET liste":
         if not q["yol"]:
-            return 200, {"yol": "", "ad": "Bilgisayar", "ogeler": [oge(KOK, "Kamera" if android else "Deneme")], "varsayilan": KOK}
+            return 200, {"yol": "", "ad": "Android" if android else "Bilgisayar", "ogeler": [oge(KOK, "Kamera" if android else "Deneme")], "varsayilan": KOK}
         return 200, {"yol": q["yol"], "ad": os.path.basename(q["yol"]), "ogeler": [oge(f"{q['yol']}/{a}") for a in os.listdir(q["yol"]) if not a.endswith(".parca")]}
     if uc in ("GET son", "GET ara"):
         return 200, {"yol": "", "ad": "Son", "ogeler": [oge(y) for y in hepsi(KOK) if q.get("q", "").lower() in y.lower()]}

@@ -298,12 +298,14 @@ final class Denemeler: XCTestCase {
         cek("04-android")
         try await gitti(#"["bildirim", {"cihaz": "deneme"}]"#)
         app.terminate()
-        for _ in 0..<3 where !ana.staticTexts["WhatsApp · Ayşe"].exists {  // yavaş bulut makinesinde ekin ilk açılışı süresini aşabiliyor
+        // simctl bildirim ekini çalıştırmıyor: burada yalnız ulaştığı görülür. Yazının açılışı testSifreliBildirim'de, ekin anahtar hakkı testflight.py'de denetlenir
+        let gelen = ana.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'WhatsApp'")).firstMatch
+        for _ in 0..<3 where !gelen.exists {
             try await sunucu("androidhaber")
-            _ = ana.staticTexts["WhatsApp · Ayşe"].waitForExistence(timeout: 35)  // iOS eke 30 sn tanır
-            cek("05-android-bildirimi")
+            _ = gelen.waitForExistence(timeout: 10)
         }
-        XCTAssertTrue(ana.staticTexts["WhatsApp · Ayşe"].exists, "Android'in bildirimi açılmadı")
+        XCTAssertTrue(gelen.exists, "Android'in bildirimi gelmedi")
+        cek("05-android-bildirimi")
         app.launchEnvironment["BAGSIZ"] = nil
         app.launch()  // sonraki denemeler bilgisayarla başlar
         gor(app.buttons["Cihaz: Android"], 60)
@@ -393,7 +395,7 @@ final class Denemeler: XCTestCase {
         app.alerts.textFields.firstMatch.typeText("tamam")
         onayla("Gönder")
         try await bekle(2)
-        try await gitti(#"["cevap", {"no": 2, "metin": "tamam"}]"#)
+        try await gitti(#"["cevap", {"metin": "tamam", "no": 2}]"#)
         cek("93-bildirimler")
         app.buttons["Cihaz: Android"].tap()
         menudan("Bağlı cihazlar")
@@ -427,6 +429,11 @@ final class Denemeler: XCTestCase {
         app.launch()
         let izin = ana.alerts.buttons.element(boundBy: 1)
         if izin.waitForExistence(timeout: 20) { izin.tap() }  // bildirim izni
+        gor(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Cihaz: '")).firstMatch, 60)
+        if app.buttons["Cihaz: Android"].exists {  // önceki deneme Android'de bırakmış
+            app.buttons["Cihaz: Android"].tap()
+            menudan("Bilgisayar")
+        }
         sekme("Dosyalar")
         gor(app.staticTexts["gelen.txt geldi"], 60)
         gor(app.staticTexts["Deneme"])

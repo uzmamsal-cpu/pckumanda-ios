@@ -11,12 +11,14 @@ struct Gezgin: View {
     @State private var yol: [String] = []
 
     var body: some View {
-        NavigationStack(path: $yol) {
-            KlasorEkrani(cihaz: cihaz, yol: "")
-                .navigationDestination(for: String.self) { KlasorEkrani(cihaz: cihaz, yol: $0) }
+        VStack(spacing: 0) {  // safeAreaInset sekme çubuğuyla birlikte alttaki düğmenin üstüne biniyor
+            NavigationStack(path: $yol) {
+                KlasorEkrani(cihaz: cihaz, yol: "")
+                    .navigationDestination(for: String.self) { KlasorEkrani(cihaz: cihaz, yol: $0) }
+            }
+            .environment(\.klasoruAc) { yol.append($0) }
+            AktarimCubugu()
         }
-        .environment(\.klasoruAc) { yol.append($0) }
-        .safeAreaInset(edge: .bottom, spacing: 0) { AktarimCubugu() }
     }
 }
 
