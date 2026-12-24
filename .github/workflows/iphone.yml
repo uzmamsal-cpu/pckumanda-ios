@@ -7,6 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       ipa: {description: "Telefon dosyası da üretilsin", type: boolean, default: false}
+      test: {description: "Sanal iPhone denemesi", type: boolean, default: true}
 permissions:
   contents: read
 jobs:
@@ -22,6 +23,7 @@ jobs:
           xcodebuild -version
           brew install xcodegen && xcodegen generate
       - name: Sanal iPhone'da dene
+        if: github.event_name != 'workflow_dispatch' || inputs.test # elle derlemede kapatılabilir (testi geçmiş sürüm için)
         run: bash araclar/sanal-deneme.sh
       - name: Telefon için derle (imzasız, şifreli .ipa)
         if: inputs.ipa # yalnız elle istenince
