@@ -300,7 +300,7 @@ final class Denemeler: XCTestCase {
         app.terminate()
         for _ in 0..<3 where !ana.staticTexts["WhatsApp · Ayşe"].exists {  // yavaş bulut makinesinde ekin ilk açılışı süresini aşabiliyor
             try await sunucu("androidhaber")
-            _ = ana.staticTexts["WhatsApp · Ayşe"].waitForExistence(timeout: 8)
+            _ = ana.staticTexts["WhatsApp · Ayşe"].waitForExistence(timeout: 35)  // iOS eke 30 sn tanır
             cek("05-android-bildirimi")
         }
         XCTAssertTrue(ana.staticTexts["WhatsApp · Ayşe"].exists, "Android'in bildirimi açılmadı")
