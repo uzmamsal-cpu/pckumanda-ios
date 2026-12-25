@@ -648,7 +648,7 @@ final class Denemeler: XCTestCase {
         try await gitti(#"["kayit", {"ekran": 0}]"#)
         try await bekle(3)
         cek("95-kayit")
-        gor(app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "Gecikme \\d+ ms · Bellek %44 · İşlemci %18 · Ekran kartı %43")).firstMatch)
+        gor(app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "\\d+ ms · RAM %44 · CPU %18 · GPU %43")).firstMatch)
         app.buttons["Büyüt"].tap()
         gor(app.buttons["Küçült"])
         let bitir = app.buttons.matching(identifier: "Kaydı bitir").allElementsBoundByIndex.last { $0.isHittable }

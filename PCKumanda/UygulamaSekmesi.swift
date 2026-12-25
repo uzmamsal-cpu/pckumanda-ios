@@ -19,7 +19,7 @@ struct UygulamaListesi: View {
             if let engel { Not(engel) }
             if let d {
                 Baslik("Açık olanlar")
-                Text((gecikme.map { "Gecikme \($0) ms · " } ?? "") + "Bellek %\(d.toplam.bellek) · İşlemci %\(d.toplam.islemci) · Ekran kartı %\(d.toplam.gpu)")
+                Text((gecikme.map { "\($0) ms · " } ?? "") + "RAM %\(d.toplam.bellek) · CPU %\(d.toplam.islemci) · GPU %\(d.toplam.gpu)")
                     .font(.footnote.monospacedDigit()).foregroundColor(.secondary).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 4)
                 Kart {
                     ForEach(d.acik) { u in
@@ -76,7 +76,7 @@ struct UygulamaListesi: View {
                     Text(u.ad).lineLimit(1)
                     if u.donuk { Text("Yanıt vermiyor").font(.footnote).foregroundColor(.red) }
                     if u.baslik != u.ad { Text(u.baslik).font(.footnote).foregroundColor(.secondary).lineLimit(1) }
-                    Text(String(format: "%.1f", u.gb).replacingOccurrences(of: ".", with: ",") + " GB · İşlemci %\(u.islemci) · Ekran kartı %\(u.gpu)").font(.footnote.monospacedDigit()).foregroundColor(.secondary).lineLimit(1).minimumScaleFactor(0.8)
+                    Text(String(format: "%.1f", u.gb).replacingOccurrences(of: ".", with: ",") + " GB · CPU %\(u.islemci) · GPU %\(u.gpu)").font(.footnote.monospacedDigit()).foregroundColor(.secondary).lineLimit(1).minimumScaleFactor(0.8)
                 }.frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).padding(.vertical, 6).contentShape(Rectangle())
             }.buttonStyle(.plain).accessibilityLabel(u.ad + ", " + u.baslik).accessibilityHint("Öne getirir")
             if let secili = u.haber { zil(u, secili && haber) }
