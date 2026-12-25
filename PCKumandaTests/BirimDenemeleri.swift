@@ -90,7 +90,8 @@ final class BirimDenemeleri: XCTestCase {
         XCTAssertNil(Davet(yazilan: "https://192.168.1.5:8800", kod: "k"))
         XCTAssertNil(Davet(yazilan: "100.101.102.103:8800", kod: "k"))
 
-        defer { Bag.kes(.bilgisayar); Bag.kesildi(.bilgisayar) }
+        let ilk = Bag.al(.bilgisayar)!
+        defer { _ = Bag.sakla(ilk, .bilgisayar) }  // öteki denemeler buna bağlı
         let parmak = String(decoding: try await URLSession.shared.data(from: URL(string: "http://localhost:8898/parmak")!).0, as: UTF8.self)
         let olu = URL(string: "https://localhost:8999")!, canli = URL(string: "https://localhost:8901")!
         let d = Davet(URL(string: "pckumanda://bagla?adres=https%3A%2F%2Flocalhost%3A8999&adres=https%3A%2F%2Flocalhost%3A8901&kod=dogru&parmak=" + parmak)!)!
@@ -101,7 +102,7 @@ final class BirimDenemeleri: XCTestCase {
         for _ in 0..<50 where Bag.al(.bilgisayar)?.adres != canli { try await Task.sleep(nanoseconds: 100_000_000) }  // kendisi geçer
         XCTAssertEqual(Bag.al(.bilgisayar)?.adres, canli)
         try await Baglanti.iste("guc")
-        XCTAssertTrue(Bag.sakla(Bag(adres: canli, anahtar: "deneme", parmak: iz, adresler: [olu, canli]), .bilgisayar))
+        XCTAssertTrue(Bag.sakla(Bag(adres: URL(string: "https://127.0.0.1:8901")!, anahtar: "deneme", parmak: iz), .bilgisayar))
         do { try await Baglanti.iste("guc", nil); XCTFail("yabancı sertifikayla konuştu") } catch let h as Hata { XCTAssertTrue(h.kopuk) }
     }
 
