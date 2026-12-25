@@ -208,7 +208,7 @@ class S(BaseHTTPRequestHandler):
         if uc == "cihazlar" and g["kes"] != "iphone":
             durum["ayri"] = True
         if uc == "bildirim" and self.server.server_port in (8898, 8901):
-            apple("Bildirimler açık", "Uygulama kapalıyken de haber gelir")
+            threading.Thread(target=apple, args=("Bildirimler açık", "Uygulama kapalıyken de haber gelir")).start()  # simctl yavaş Mac'te uzun sürüyor, telefon cevabı beklemekten vazgeçiyordu
         if uc == "fare":
             cevap = {} if g["is"] == "yaz" else {"x": 0.5, "y": 0.9, "yazi": "yazi" in durum and g["is"] == "tikla"}
         if uc == "bitir":
