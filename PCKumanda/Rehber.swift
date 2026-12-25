@@ -8,11 +8,11 @@ struct Rehber: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 Text("Cihazlar nasıl bağlanır?").font(.title2.bold()).accessibilityAddTraits(.isHeader)
-                adim(1, "Aynı özel ağ", "Bütün cihazlar aynı özel ağa (VPN) bağlı olmalı. Böylece uzakta da birbirini yerel ağdaymış gibi görür. Yalnız aynı Wi-Fi'da olmak yetmez.")
+                adim(1, "Aynı ağ", "Bilgisayardaki pencerede “Wi-Fi’dan bağlanır” yazıyorsa evde aynı Wi-Fi yeter. Dışarıdan bağlanmak ve Android için bütün cihazlar aynı özel ağa (VPN) bağlı olmalı.")
                 adim(2, "Kodu gösterin", "Kumanda edilecek cihazda PC Kumanda'yı açın, izinleri işaretleyin, kodu gösterin.")
                 adim(3, "Kodu okutun", "Kare kodu bu iPhone'a okutun ya da adresle kodu yazın. Kod 5 dakika geçerlidir ve bir kez kullanılır.")
                 Text("Bilgisayar ile Android birbirini kumanda eder. iPhone ikisini de kumanda eder, kendisi kumanda edilemez.")
-                Text("Bağlanmıyorsa: özel ağ iki cihazda da açık mı? Bilgisayar uyanık mı?").font(.footnote).foregroundColor(.secondary)
+                Text("Bağlanmıyorsa: iki cihaz aynı Wi-Fi’da ya da aynı özel ağda mı? Bilgisayar uyanık mı?").font(.footnote).foregroundColor(.secondary)
                 Button("Anladım", action: tamam).buttonStyle(KartDugme(secili: true))
             }.padding(24).frame(maxWidth: 480).frame(maxWidth: .infinity)
         }.background(Color(.systemGroupedBackground).ignoresSafeArea())

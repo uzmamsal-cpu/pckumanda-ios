@@ -18,6 +18,7 @@ enum Tur: String, Codable, CaseIterable, Identifiable {
 struct Bag: Codable, Equatable {
     let adres: URL, anahtar: String
     var parmak: String? = nil  // Android'in kendi sertifikasının özeti; başka sertifikaya konuşulmaz
+    var adresler: [URL]? = nil  // aynı bilgisayarın bütün adresleri (ev ağı, özel ağ); adres şu an kullanılan
 
     private static let kilit = NSLock()
     private static var bellek: [String: Bag] = [:]

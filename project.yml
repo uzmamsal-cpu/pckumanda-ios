@@ -26,12 +26,13 @@ targets:
       properties:
         CFBundleDisplayName: PC Kumanda
         CFBundleDevelopmentRegion: tr
-        CFBundleShortVersionString: "3.3"
-        CFBundleVersion: "14"
+        CFBundleShortVersionString: "3.4"
+        CFBundleVersion: "15"
         LSRequiresIPhoneOS: true
         UILaunchScreen: {}
         NSMicrophoneUsageDescription: Bilgisayardaki sesli sohbette telefonunuzla konuşmak için.
         UIBackgroundModes: [audio] # konuşma, uygulama arka plandayken sürer
+        NSLocalNetworkUsageDescription: Aynı Wi-Fi'daki bilgisayarınıza bağlanmak için.
         NSCameraUsageDescription: Öteki cihazın ekranındaki kare kodu okutmak için.
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         NSAppTransportSecurity: {NSAllowsArbitraryLoads: true} # Android kendi sertifikasını kullanır; adres ve sertifika uygulamada denetlenir (Esleme.swift)
@@ -64,8 +65,8 @@ targets:
       path: Bildirim/Info.plist
       properties:
         CFBundleDisplayName: PC Kumanda
-        CFBundleShortVersionString: "3.3"
-        CFBundleVersion: "14" # uygulamanınkiyle aynı olmalı
+        CFBundleShortVersionString: "3.4"
+        CFBundleVersion: "15" # uygulamanınkiyle aynı olmalı
         NSExtension: {NSExtensionPointIdentifier: com.apple.usernotifications.service, NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).Bildirim}
     entitlements:
       path: build/Bildirim.entitlements

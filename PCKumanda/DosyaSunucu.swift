@@ -46,7 +46,7 @@ enum SunucuHatasi: LocalizedError {
     static func baglantiYok(_ t: Tur, _ e: Error? = nil, kod: Int = 0) -> SunucuHatasi {
         if [502, 503, 504].contains(kod) { return .ulasilamadi("Bilgisayardaki PC Kumanda kapalı") } // Tailscale var, program yok
         switch (e as? URLError)?.code {
-        case .cannotFindHost?, .dnsLookupFailed?: return .ulasilamadi("iPhone özel ağa (VPN) bağlı değil") // bilgisayarın adı yalnız Tailscale'de çözülür
+        case .cannotFindHost?, .dnsLookupFailed?: return .ulasilamadi("Bilgisayar bulunamadı. Aynı Wi-Fi ya da özel ağ (VPN) açık mı?") // bilgisayarın adı yalnız Tailscale'de çözülür
         case .notConnectedToInternet?: return .ulasilamadi("iPhone'da internet yok")
         default: return .ulasilamadi(t.yonelme + " ulaşılamıyor")
         }

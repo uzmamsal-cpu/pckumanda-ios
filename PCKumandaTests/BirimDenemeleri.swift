@@ -71,6 +71,40 @@ final class BirimDenemeleri: XCTestCase {
         do { try await Baglanti.iste("durum", nil, .android); XCTFail("sertifika değişince de konuştu") } catch let h as Hata { XCTAssertTrue(h.kopuk) }
     }
 
+    /// Özel ağsız: karede ev ağı adresleri ve parmak izi; izsiz, dışarıdaki ya da karışık adres kabul edilmez
+    func testAyniWifi() async throws {
+        let iz = String(repeating: "A", count: 43)
+        func coz(_ a: [String], _ p: String?) -> [String]? {
+            var c = URLComponents(string: "pckumanda://bagla")!
+            c.queryItems = a.map { URLQueryItem(name: "adres", value: $0) } + [URLQueryItem(name: "kod", value: "k")] + (p.map { [URLQueryItem(name: "parmak", value: $0)] } ?? [])
+            return Davet(c.url!).flatMap { $0.tur == .bilgisayar && $0.parmak == p ? $0.adresler.map(\.absoluteString) : nil }
+        }
+        let iyi = ["https://ev-pc.local:8800", "https://192.168.1.5:8800", "https://100.101.102.103:8800"]
+        XCTAssertEqual(coz(iyi, iz), iyi)
+        XCTAssertEqual(coz(["https://10.0.0.4:8800"], iz), ["https://10.0.0.4:8800"])
+        XCTAssertNil(coz(iyi, nil))
+        XCTAssertNil(coz(iyi, "kisa"))
+        for kotu in ["https://8.8.8.8:8800", "https://172.32.0.1:8800", "https://kotu.com:8800", "https://a.b.local:8800", "http://192.168.1.5:8800", "https://192.168.1.5:443", "https://pc.agim.ts.net:8798"] {
+            XCTAssertNil(coz([iyi[0], kotu], iz), kotu)
+        }
+        XCTAssertNil(Davet(yazilan: "https://192.168.1.5:8800", kod: "k"))
+        XCTAssertNil(Davet(yazilan: "100.101.102.103:8800", kod: "k"))
+
+        defer { Bag.kes(.bilgisayar); Bag.kesildi(.bilgisayar) }
+        let parmak = String(decoding: try await URLSession.shared.data(from: URL(string: "http://localhost:8898/parmak")!).0, as: UTF8.self)
+        let olu = URL(string: "https://localhost:8999")!, canli = URL(string: "https://localhost:8901")!
+        let d = Davet(URL(string: "pckumanda://bagla?adres=https%3A%2F%2Flocalhost%3A8999&adres=https%3A%2F%2Flocalhost%3A8901&kod=dogru&parmak=" + parmak)!)!
+        try await d.bagla()  // ilk adres cevap vermiyor: ikinciden bağlanır
+        XCTAssertEqual(Bag.al(.bilgisayar), Bag(adres: canli, anahtar: "deneme", parmak: parmak, adresler: [olu, canli]))
+        XCTAssertTrue(Bag.sakla(Bag(adres: olu, anahtar: "deneme", parmak: parmak, adresler: [olu, canli]), .bilgisayar))
+        do { try await Baglanti.iste("guc"); XCTFail("ölü adres cevap verdi") } catch let h as Hata { XCTAssertTrue(h.kopuk) }
+        for _ in 0..<50 where Bag.al(.bilgisayar)?.adres != canli { try await Task.sleep(nanoseconds: 100_000_000) }  // kendisi geçer
+        XCTAssertEqual(Bag.al(.bilgisayar)?.adres, canli)
+        try await Baglanti.iste("guc")
+        XCTAssertTrue(Bag.sakla(Bag(adres: canli, anahtar: "deneme", parmak: iz, adresler: [olu, canli]), .bilgisayar))
+        do { try await Baglanti.iste("guc", nil); XCTFail("yabancı sertifikayla konuştu") } catch let h as Hata { XCTAssertTrue(h.kopuk) }
+    }
+
     /// Bilgisayarın paketleri (libopus, 500 Hz) açılır; telefonunki de kendi çözücüsünden geçer
     func testKonusmaSesi() throws {
         func ton(_ b: [AVAudioPCMBuffer]) -> (tepe: Float, hz: Int) {

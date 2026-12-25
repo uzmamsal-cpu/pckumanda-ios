@@ -59,7 +59,7 @@ class S(BaseHTTPRequestHandler):
     def dosya(self):
         if self.headers.get("X-Anahtar") != "deneme" or self.headers.get("X-Aktar") != "1":
             return self.yolla(401, "Bu telefon bağlı değil")
-        c = deneme_dosya.isle(self, self.server.server_port != 8898)
+        c = deneme_dosya.isle(self, self.server.server_port not in (8898, 8901))
         if c is None:
             self.close_connection = True
             return self.connection.shutdown(2)
@@ -103,7 +103,7 @@ class S(BaseHTTPRequestHandler):
             return self.yolla(401, "Bu telefon bağlı değil")
         if self.path.startswith("/api/dosya/"):
             return self.dosya()
-        if self.server.server_port != 8898 and not uc.startswith("yayin/"):  # Android
+        if self.server.server_port not in (8898, 8901) and not uc.startswith("yayin/"):  # Android
             cevap = {"durum": {"ad": "Deneme Android", "en": 1080, "boy": 2400, "kilitli": "akilitli" in durum, "ekran": True, "dokunma": True, "bildirim": True, "arayan": "Ayşe" if "ariyor" in durum else None, "caliyor": False},
                      "haber": {"haberler": [dict(no=2, uygulama="WhatsApp", baslik="Ayşe", yazi="Yarın geliyor musunuz?", saat="21:40", cevap=True), dict(no=1, uygulama="Outlook", baslik="Teklif", yazi="", saat="21:05")]},
                      "cihazlar": {"cihazlar": [dict(tur="iphone", ad="iPhone")] + [dict(tur="pc", ad="PC")] * ("ayri" not in durum)}}.get(uc)
@@ -207,7 +207,7 @@ class S(BaseHTTPRequestHandler):
             cevap = {"kalan": sum(u["haber"] for u in acik)}
         if uc == "cihazlar" and g["kes"] != "iphone":
             durum["ayri"] = True
-        if uc == "bildirim" and self.server.server_port == 8898:
+        if uc == "bildirim" and self.server.server_port in (8898, 8901):
             apple("Bildirimler açık", "Uygulama kapalıyken de haber gelir")
         if uc == "fare":
             cevap = {} if g["is"] == "yaz" else {"x": 0.5, "y": 0.9, "yazi": "yazi" in durum and g["is"] == "tikla"}
@@ -247,6 +247,8 @@ tls = ThreadingHTTPServer(("127.0.0.1", 8900), Android)  # Android gibi: sertifi
 b = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
 b.load_cert_chain(gecici + "/s", gecici + "/a")
 tls.socket = b.wrap_socket(tls.socket, server_side=True)
-for s in (tls, ThreadingHTTPServer(("127.0.0.1", 8899), S)):
+pc = ThreadingHTTPServer(("127.0.0.1", 8901), Android)  # aynı Wi-Fi'daki bilgisayar
+pc.socket = b.wrap_socket(pc.socket, server_side=True)
+for s in (tls, pc, ThreadingHTTPServer(("127.0.0.1", 8899), S)):
     threading.Thread(target=s.serve_forever, daemon=True).start()
 ThreadingHTTPServer(("127.0.0.1", 8898), S).serve_forever()

@@ -113,7 +113,7 @@ struct Ana: View {
             if t == .bilgisayar { Konusma.ortak.kapat() }
             m.bildir(t.ad + " bu iPhone'un bağlantısını kesmiş")
         }
-        .task(id: evre) { if evre == .active { await Kesme.bekleyenleriYolla(); await Aktarim.shared.bilgisayardanGelenleriAl() } }
+        .task(id: evre) { if evre == .active { await Yer.sec(.bilgisayar); await Kesme.bekleyenleriYolla(); await Aktarim.shared.bilgisayardanGelenleriAl() } }
         .onChange(of: acik) { _ in m.cihazDegisti() }
         .sorular(!ekle && !liste)
     }

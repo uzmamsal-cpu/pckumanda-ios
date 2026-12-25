@@ -2,15 +2,20 @@ import Foundation
 
 /// Cihazın ekranındaki kod: kare olarak okutulur ya da adresiyle elle yazılır
 struct Davet: Equatable {
-    let tur: Tur, adres: URL, kod: String
+    let tur: Tur, adresler: [URL], kod: String
     var parmak: String? = nil
+    var adres: URL { adresler[0] }
+    private var yerel: Bool { tur == .bilgisayar && parmak != nil }  // özel ağsız, aynı Wi-Fi'dan
 
-    /// pckumanda://bagla?adres=…&kod=…[&parmak=…]  Yalnız Tailscale adresi: başka bir bağlantı uygulamayı yabancı cihaza çeviremez
+    /// pckumanda://bagla?adres=…&kod=…[&parmak=…]  Yalnız Tailscale ya da ev ağı adresi: başka bir bağlantı uygulamayı yabancı cihaza çeviremez.
+    /// Bilgisayar özel ağsız da açıksa birden çok adres gelir (evdeki, dışarıdaki); hepsi aynı sertifikadır.
     init?(_ u: URL) {
         guard u.scheme == "pckumanda", u.host == "bagla", let p = URLComponents(url: u, resolvingAgainstBaseURL: false)?.queryItems,
-              let a = p.first(where: { $0.name == "adres" })?.value, let kod = p.first(where: { $0.name == "kod" })?.value else { return nil }
+              let kod = p.first(where: { $0.name == "kod" })?.value else { return nil }
         let parmak = p.first { $0.name == "parmak" }?.value
-        self.init(adres: a, kod: kod, parmak: parmak)
+        let adresler = p.filter { $0.name == "adres" }.compactMap(\.value)
+        guard (1...4).contains(adresler.count) else { return nil }
+        self.init(adresler: adresler, kod: kod, parmak: parmak)
         if tur == .android, parmak == nil { return nil }  // karede parmak izi hep vardır
     }
 
@@ -20,28 +25,41 @@ struct Davet: Equatable {
         if !a.contains("://") { a = "https://" + a }
         guard var c = URLComponents(string: a), let ad = c.host else { return nil }
         if c.port == nil { c.port = Self.tailscaleIP(ad) ? 8799 : 8798 }
-        self.init(adres: c.string ?? "", kod: kod.trimmingCharacters(in: .whitespacesAndNewlines).uppercased(), parmak: nil)
+        self.init(adresler: [c.string ?? ""], kod: kod.trimmingCharacters(in: .whitespacesAndNewlines).uppercased(), parmak: nil)
     }
 
-    private init?(adres: String, kod: String, parmak: String?) {
-        guard !kod.isEmpty, let c = URLComponents(string: adres), let ad = c.host?.lowercased(), let u = c.url,
-              c.user == nil, c.password == nil, c.path.isEmpty, c.query == nil, c.fragment == nil else { return nil }
-        let guvenli = c.scheme == "https"
-        if guvenli, ad.hasSuffix(".ts.net") {
-            tur = .bilgisayar
-        } else if guvenli, Self.tailscaleIP(ad), parmak == nil || parmak!.count == 43 {
-            tur = .android
-        } else {
-            #if DEBUG
-            guard ad == "localhost" else { return nil }
-            tur = c.port == 8898 ? .bilgisayar : .android
-            #else
-            return nil
-            #endif
+    private init?(adresler: [String], kod: String, parmak: String?) {
+        guard !kod.isEmpty, parmak == nil || parmak!.count == 43 else { return nil }
+        var turler: Set<Tur> = [], url: [URL] = []
+        for a in adresler {
+            guard let c = URLComponents(string: a), let ad = c.host?.lowercased(), let u = c.url,
+                  c.user == nil, c.password == nil, c.path.isEmpty, c.query == nil, c.fragment == nil,
+                  let t = Self.turu(c, ad, parmak != nil) else { return nil }
+            turler.insert(t)
+            url.append(u)
         }
-        self.adres = u
+        guard turler.count == 1, let t = turler.first, url.count == 1 || t == .bilgisayar && parmak != nil && !url.contains(where: { $0.host?.hasSuffix(".ts.net") == true }) else { return nil }
+        tur = t
+        self.adresler = url
         self.kod = kod
-        self.parmak = tur == .android ? parmak : nil
+        self.parmak = url[0].host?.lowercased().hasSuffix(".ts.net") == true ? nil : parmak
+    }
+
+    private static func turu(_ c: URLComponents, _ ad: String, _ izli: Bool) -> Tur? {
+        #if DEBUG
+        if ad == "localhost" { return [8898, 8901, 8999].contains(c.port ?? 0) ? .bilgisayar : .android }
+        #endif
+        guard c.scheme == "https" else { return nil }
+        if ad.hasSuffix(".ts.net") { return .bilgisayar }
+        if c.port == 8800 { return izli && (tailscaleIP(ad) || evdeki(ad)) ? .bilgisayar : nil }  // ev ağında sertifikayı ilk görende ezberlemek güvenli değil: iz karede gelmeli
+        return tailscaleIP(ad) ? .android : nil
+    }
+
+    /// Ev ağı: 192.168…, 10…, 172.16–31… ya da "bilgisayar.local"
+    private static func evdeki(_ s: String) -> Bool {
+        if s.hasSuffix(".local") { return s.range(of: "^[a-z0-9-]{1,63}\\.local$", options: .regularExpression) != nil }
+        let p = s.split(separator: ".", omittingEmptySubsequences: false).compactMap { UInt8($0) }
+        return p.count == 4 && s.filter { $0 == "." }.count == 3 && (p[0] == 10 || p[0] == 192 && p[1] == 168 || p[0] == 172 && (16...31).contains(p[1]))
     }
 
     /// 100.64.0.0/10
@@ -51,6 +69,18 @@ struct Davet: Equatable {
     }
 
     func bagla() async throws {
+        let son = Date().addingTimeInterval(yerel ? 25 : 0)  // ilk seferde iOS "yerel ağ" iznini sorar, soru ekrandayken bağlanılamaz
+        while true {
+            for a in adresler {
+                do { return try await bagla(a) } catch let h as Hata where h.kopuk {
+                    if a == adresler.last, Date() >= son { throw yerel ? Hata(mesaj: "Bilgisayara ulaşılamıyor. Aynı Wi-Fi'da mısınız? Ayarlar'da PC Kumanda'nın Yerel Ağ izni açık mı?", kopuk: true) : h }
+                }
+            }
+            try await Task.sleep(nanoseconds: 1_000_000_000)
+        }
+    }
+
+    private func bagla(_ adres: URL) async throws {
         struct Cevap: Decodable { let anahtar: String }
         Kimlik.bekle(adres, parmak)
         let oturum = Baglanti.yeniOturum()  // sertifika yalnız yeni bağlantıda sorulur: açık kalmış eskisi kullanılmasın
@@ -58,16 +88,55 @@ struct Davet: Equatable {
             Kimlik.bekle(nil, nil)
             oturum.finishTasksAndInvalidate()
         }
-        let veri = try await Baglanti.gonder(Baglanti.istek("esle", ["kod": kod, "tur": "iphone", "ad": "iPhone"], Bag(adres: adres, anahtar: "")), tur, oturum)
+        var istek = try Baglanti.istek("esle", ["kod": kod, "tur": "iphone", "ad": "iPhone"], Bag(adres: adres, anahtar: ""))
+        if yerel { istek.timeoutInterval = 6 }
+        let veri = try await Baglanti.gonder(istek, tur, oturum)
         guard let c = try? JSONDecoder().decode(Cevap.self, from: veri), !c.anahtar.isEmpty else { throw Hata(mesaj: tur.ayrilma + " anlaşılmayan cevap geldi") }
         let iz = Kimlik.gorulen ?? parmak
         guard tur == .bilgisayar || iz != nil || adres.scheme == "http" else { throw Hata(mesaj: "Android'in kimliği alınamadı, yeniden deneyin") }
-        guard Bag.sakla(Bag(adres: adres, anahtar: c.anahtar, parmak: iz), tur) else { throw Hata(mesaj: "Telefona kaydedilemedi, yeniden deneyin") }
+        guard Bag.sakla(Bag(adres: adres, anahtar: c.anahtar, parmak: iz, adresler: yerel ? adresler : nil), tur) else { throw Hata(mesaj: "Telefona kaydedilemedi, yeniden deneyin") }
         Bag.kesildi(tur)
     }
 }
 
-/// Android'in sertifikasını kimse onaylamaz, kendi yaptığıdır: kimliği, eşlerken ezberlenen parmak izidir. Ötekiler iPhone'un olağan denetiminden geçer.
+/// Aynı bilgisayara evde Wi-Fi'dan, dışarıda özel ağdan: şimdiki adres susunca hangisi cevap veriyorsa ona geçilir
+enum Yer {
+    private static let kilit = NSLock()
+    private static var son: [Tur: Date] = [:]
+
+    private static func sira(_ t: Tur) -> Bool {
+        kilit.lock()
+        defer { kilit.unlock() }
+        guard Date().timeIntervalSince(son[t] ?? .distantPast) > 3 else { return false }
+        son[t] = Date()
+        return true
+    }
+
+    static func sec(_ t: Tur) async {
+        guard let b = Bag.al(t), let l = b.adresler, l.count > 1, sira(t) else { return }
+        let oturum = Baglanti.yeniOturum()
+        defer { oturum.invalidateAndCancel() }
+        let bulunan = await withTaskGroup(of: URL?.self) { g -> URL? in
+            for a in l {
+                g.addTask {
+                    guard var i = try? Baglanti.istek("cihazlar", nil, Bag(adres: a, anahtar: b.anahtar)) else { return nil }
+                    i.timeoutInterval = 5
+                    guard let c = try? await oturum.data(for: i).1 as? HTTPURLResponse, c.statusCode < 500 else { return nil }
+                    return a
+                }
+            }
+            for await a in g where a != nil {
+                g.cancelAll()
+                return a
+            }
+            return nil
+        }
+        guard let bulunan, bulunan != b.adres, Bag.al(t) == b else { return }  // arada kesilmiş ya da yeniden bağlanmış olabilir
+        _ = Bag.sakla(Bag(adres: bulunan, anahtar: b.anahtar, parmak: b.parmak, adresler: l), t)
+    }
+}
+
+/// Android'in ve ev ağındaki bilgisayarın sertifikasını kimse onaylamaz, kendi yaptığıdır: kimliği, eşlerken ezberlenen parmak izidir. Ötekiler iPhone'un olağan denetiminden geçer.
 enum Kimlik {
     private static let kilit = NSLock()
     private static var bekleyen: (adres: String, parmak: String?)?
@@ -102,7 +171,7 @@ enum Kimlik {
             return cevap(.useCredential, URLCredential(trust: guven))
         }
         for t in Tur.allCases {
-            guard let b = Bag.al(t) ?? Bag.kesilecek(t), let p = b.parmak, "\(b.adres.host ?? ""):\(b.adres.port ?? 443)" == yer else { continue }
+            guard let b = Bag.al(t) ?? Bag.kesilecek(t), let p = b.parmak, (b.adresler ?? [b.adres]).contains(where: { "\($0.host ?? ""):\($0.port ?? 443)" == yer }) else { continue }
             return p == gelen ? cevap(.useCredential, URLCredential(trust: guven)) : cevap(.cancelAuthenticationChallenge, nil)
         }
         cevap(.performDefaultHandling, nil)

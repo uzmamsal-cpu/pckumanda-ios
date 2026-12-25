@@ -46,6 +46,7 @@ enum Baglanti {
         let koptu = Hata(mesaj: i.httpBody == nil ? tur.yonelme + " ulaşılamıyor" : "Bağlantı koptu, işlem yapılmamış olabilir", kopuk: true)
         guard let (veri, cevap) = try? await oturum.data(for: i) else {
             if Task.isCancelled { throw CancellationError() }
+            if oturum === Baglanti.oturum { Task { await Yer.sec(tur) } }
             throw koptu
         }
         switch (cevap as? HTTPURLResponse)?.statusCode ?? 502 {
