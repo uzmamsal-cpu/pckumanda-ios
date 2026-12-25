@@ -20,19 +20,30 @@ final class Haberci: NSObject, UNUserNotificationCenterDelegate {
             UNNotificationCategory(identifier: "arama", actions: [UNNotificationAction(identifier: "sustur", title: "Sustur"), UNNotificationAction(identifier: "reddet", title: "Reddet", options: .destructive)],
                                    intentIdentifiers: []),
         ])
+        yenidenVer()
+    }
+
+    /// Numara arada değişebilir: her açılışta yeniden verilir
+    func yenidenVer() {
         let hedef = Tur.allCases.filter { acik($0) && Bag.al($0) != nil }
         guard !hedef.isEmpty else { return }
-        Task {  // numara arada değişebilir: her açılışta yeniden verilir
+        Task {
             guard let numara = await numaraAl() else { return }
-            for t in hedef { _ = try? await Baglanti.iste("bildirim", ["cihaz": numara], t) }
+            for t in hedef { _ = try? await Baglanti.iste("bildirim", govde(numara, t), t) }
         }
     }
 
     func ac(_ t: Tur) async throws {
         guard (try? await merkez.requestAuthorization(options: [.alert, .sound])) == true else { throw Hata(mesaj: "İzin yok: iPhone Ayarlar → Bildirimler → PC Kumanda") }
         guard let numara = await numaraAl() else { throw Hata(mesaj: "Apple'dan bildirim izni alınamadı, yeniden deneyin") }
-        try await Baglanti.iste("bildirim", ["cihaz": numara], t)
+        try await Baglanti.iste("bildirim", govde(numara, t), t)
         ayar.set(true, forKey: yer(t))
+    }
+
+    private func govde(_ numara: String, _ t: Tur) -> [String: Any] {
+        var g = ["cihaz": numara]
+        if t == .bilgisayar { g["arama"] = Arama.ortak.numara }
+        return g
     }
 
     func kapat(_ t: Tur) {

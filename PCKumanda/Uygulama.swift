@@ -14,6 +14,7 @@ final class Temsilci: NSObject, UIApplicationDelegate {
     private static var yonler = UIInterfaceOrientationMask.portrait
 
     func application(_: UIApplication, didFinishLaunchingWithOptions _: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        Arama.ortak.hazirla()
         Haberci.ortak.hazirla()
         _ = Aktarim.shared  // arka planda süren aktarımlara yeniden bağlan
         try? FileManager.default.removeItem(at: FileManager.default.temporaryDirectory.appendingPathComponent("Bakilan"))  // son bakılan belge kalmasın

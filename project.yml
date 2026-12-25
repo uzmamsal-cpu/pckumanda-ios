@@ -31,7 +31,7 @@ targets:
         LSRequiresIPhoneOS: true
         UILaunchScreen: {}
         NSMicrophoneUsageDescription: Bilgisayardaki sesli sohbette telefonunuzla konuşmak için.
-        UIBackgroundModes: [audio] # konuşma, uygulama arka plandayken sürer
+        UIBackgroundModes: [audio, voip] # konuşma arka planda sürer; CarPlay'de arama gibi çalma
         NSLocalNetworkUsageDescription: Aynı Wi-Fi'daki bilgisayarınıza bağlanmak için.
         NSCameraUsageDescription: Öteki cihazın ekranındaki kare kodu okutmak için.
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
