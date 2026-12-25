@@ -91,7 +91,10 @@ final class BirimDenemeleri: XCTestCase {
         XCTAssertNil(Davet(yazilan: "100.101.102.103:8800", kod: "k"))
 
         let ilk = Bag.al(.bilgisayar)!
-        defer { _ = Bag.sakla(ilk, .bilgisayar) }  // öteki denemeler buna bağlı
+        defer {  // öteki denemeler buna bağlı; kasada kalırsa bağsız açılış denenemez
+            _ = Bag.sakla(ilk, .bilgisayar)
+            SecItemDelete([kSecClass: kSecClassGenericPassword, kSecAttrService: "bag", kSecAttrAccount: "bilgisayar"] as CFDictionary)
+        }
         let parmak = String(decoding: try await URLSession.shared.data(from: URL(string: "http://localhost:8898/parmak")!).0, as: UTF8.self)
         let olu = URL(string: "https://localhost:8999")!, canli = URL(string: "https://localhost:8901")!
         let d = Davet(URL(string: "pckumanda://bagla?adres=https%3A%2F%2Flocalhost%3A8999&adres=https%3A%2F%2Flocalhost%3A8901&kod=dogru&parmak=" + parmak)!)!

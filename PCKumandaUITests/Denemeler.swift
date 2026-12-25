@@ -52,7 +52,7 @@ final class Denemeler: XCTestCase {
             if simdi == yer, simdi.width > 0, !simdi.isInfinite { break }
             yer = simdi
         }
-        d.tap()
+        d.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()  // yavaş makinede tap() basılacak yeri bulamıyor
     }
 
     @MainActor func sekme(_ ad: String) {
