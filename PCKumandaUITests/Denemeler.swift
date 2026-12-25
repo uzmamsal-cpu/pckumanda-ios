@@ -519,6 +519,9 @@ final class Denemeler: XCTestCase {
         gor(ekran1, 60)
         app.buttons["Klavye"].tap()
         gor(app.keyboards.firstMatch)
+        let tanitim = app.buttons["Continue"]  // yeni sanal iPhone'un klavye tanıtımı
+        if tanitim.waitForExistence(timeout: 5) { tanitim.tap() }
+        try await bekle(2)
         cek("86-klavye")
         app.buttons["Klavyeyi kapat"].tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
