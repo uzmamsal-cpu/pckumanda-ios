@@ -2,9 +2,7 @@
 # Depo herkese açık. Bilgisayarın adresi ne depoda ne uygulamada vardır: telefona kare kodla gelir (Bag.swift).
 name: iphone
 on:
-  push:
-    branches: [main]
-  workflow_dispatch:
+  workflow_dispatch: # yalnız elle; yalniz ile değişen yer denenir
     inputs:
       ipa: {description: "Telefon dosyası da üretilsin", type: boolean, default: false}
       mac: {description: "Boş ARM Mac yoksa macos-15-intel (iki kat yavaş)", type: string, default: macos-latest}
@@ -25,7 +23,7 @@ jobs:
           xcodebuild -version
           brew install xcodegen && xcodegen generate
       - name: Sanal iPhone'da dene
-        if: github.event_name != 'workflow_dispatch' || inputs.test # elle derlemede kapatılabilir (testi geçmiş sürüm için)
+        if: inputs.test # elle derlemede kapatılabilir (testi geçmiş sürüm için)
         env: {YALNIZ: "${{ inputs.yalniz }}"}
         run: bash araclar/sanal-deneme.sh
       - name: Telefon için derle (imzasız, şifreli .ipa)
