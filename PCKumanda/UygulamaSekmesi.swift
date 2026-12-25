@@ -13,6 +13,7 @@ struct UygulamaListesi: View {
     @State private var bakilan: Uygulamalar.Acik?
     @State private var resimler: [Int: Data] = [:]  // pencere → küçük görüntüsü
     @State private var aranan = ""
+    @State private var programlar: [String] = []  // masaüstünde olmayanlar; aramaya girince okunur
     @FocusState private var araniyor: Bool
     @AppStorage("sik") private var sikVeri = Data()  // ad → bu telefondan kaç kez açıldı
 
@@ -48,8 +49,8 @@ struct UygulamaListesi: View {
                         }
                     }.padding(.leading, 14).frame(minHeight: 48)
                 }
-                let bulunan = sirali(d.kisayollar).filter { Self.uyar($0, aranan) }
-                if bulunan.isEmpty && !aranan.isEmpty { Not("Masaüstünde yok") }
+                let bulunan = (sirali(d.kisayollar) + (aranan.allSatisfy(\.isWhitespace) ? [] : programlar)).filter { Self.uyar($0, aranan) }
+                if bulunan.isEmpty && !aranan.isEmpty { Not("Böyle bir program yok") }
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
                     ForEach(bulunan, id: \.self) { ad in
                         Button { ac(ad) } label: { KisayolEtiketi(ad: ad) }.buttonStyle(KartDugme(hiza: .leading)).accessibilityLabel(ad)
@@ -64,6 +65,10 @@ struct UygulamaListesi: View {
         .tazelenir(etkin, aralik: 5) {  // küçük bir isteğin telefondan bilgisayara gidip dönmesi
             let bas = Date()
             gecikme = (try? await Baglanti.iste("kayit")) == nil ? nil : Int(Date().timeIntervalSince(bas) * 1000)
+        }
+        .onChange(of: araniyor) { a in
+            guard a else { return }
+            Task { if let p: Programlar = try? await Baglanti.al("programlar") { programlar = p.programlar } }
         }
         .tazelenir(etkin && d != nil && bakilan == nil, aralik: 10) { await resimleriTazele() }
         .sheet(item: $bakilan) { u in PencereOnizleme(u: u, one: { one(u) }, kucult: { kucult(u) }).sorular().environmentObject(m) }

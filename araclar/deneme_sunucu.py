@@ -131,7 +131,7 @@ class S(BaseHTTPRequestHandler):
                          "uygulamalar": [dict(ad="Google Chrome", seviye=60, sessiz=False, duy=duy[0]), dict(ad="Sistem sesleri", seviye=100, sessiz=True, duy=None)], "duyKapali": []},
                  "pano": {"sesler": None if "panosuz" in durum else SESLER}, 
                  "guc": {"acilis": "1", "bilgisayar": "İşlemci %8 · Bellek %44 · C: 340 GB boş · 5 saattir açık", "kapanis": kapanis[0]},
-                 "kayit": kayit_durumu(), "gecmis": {"haberler": [dict(no=2, baslik="Oyun kapandı", yazi="", saat="Bugün 02:50"), dict(no=1, baslik="Oyun bağlantısı koptu", yazi="Oyun açık ama bağlı değil", saat="24 Ara 21:05")]},
+                 "programlar": {"programlar": ["Excel", "Hesap Makinesi"]}, "kayit": kayit_durumu(), "gecmis": {"haberler": [dict(no=2, baslik="Oyun kapandı", yazi="", saat="Bugün 02:50"), dict(no=1, baslik="Oyun bağlantısı koptu", yazi="Oyun açık ama bağlı değil", saat="24 Ara 21:05")]},
                  "cihazlar": {"cihazlar": [dict(tur="iphone", ad="iPhone")] + [dict(tur="android", ad="Deneme Android")] * ("ayri" not in durum)}}.get(uc)
         self.yolla(200 if cevap else 404, cevap or "Yok")
 

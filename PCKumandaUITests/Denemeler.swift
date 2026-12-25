@@ -170,6 +170,15 @@ final class Denemeler: XCTestCase {
         app.buttons["Blender"].tap()
         try await bekle(2)
         try await gitti(#"["ac", {"ad": "Blender"}]"#)
+        XCTAssertFalse(app.buttons["Hesap Makinesi"].exists)
+        gor(ara)
+        ara.tap()
+        ara.typeText("hesap")
+        gor(app.buttons["Hesap Makinesi"])  // masaüstünde değil, Başlat menüsünde
+        cek("35-arama")
+        app.buttons["Hesap Makinesi"].tap()
+        try await bekle(2)
+        try await gitti(#"["ac", {"ad": "Hesap Makinesi"}]"#)
     }
 
     @MainActor func kaydir(_ s: XCUIElement) {

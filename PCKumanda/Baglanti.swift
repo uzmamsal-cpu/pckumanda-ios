@@ -116,3 +116,4 @@ struct Gecmis: Decodable, Equatable {
 }
 
 struct Kalan: Decodable { let kalan: Int }
+struct Programlar: Decodable { let programlar: [String] }
