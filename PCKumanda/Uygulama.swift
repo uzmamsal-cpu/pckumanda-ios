@@ -62,6 +62,7 @@ struct Ana: View {
     @EnvironmentObject private var m: Merkez
     @Environment(\.scenePhase) private var evre
     @AppStorage("cihaz") private var secili = Tur.bilgisayar
+    @AppStorage("rehberGoruldu") private var rehberGoruldu = false
     @State private var bagli = Set(Tur.allCases.filter { Bag.al($0) != nil })
     @State private var ekle = false
     @State private var liste = false
@@ -71,9 +72,12 @@ struct Ana: View {
 
     var body: some View {
         Group {
-            if let acik {
+            if !rehberGoruldu {
+                Rehber { rehberGoruldu = true }
+            } else if let acik {
                 VStack(spacing: 0) {
-                    ustCubuk(acik).overlay(alignment: .trailing) { if bagli.contains(.bilgisayar) { KonusmaDugmesi().padding(.trailing, 12) } }
+                    ustCubuk(acik).overlay(alignment: .leading) { RehberDugmesi().padding(.leading, 12) }
+                        .overlay(alignment: .trailing) { if bagli.contains(.bilgisayar) { KonusmaDugmesi().padding(.trailing, 12) } }
                     KonusmaSeridi()
                     if acik == .android {
                         AndroidSayfasi()

@@ -11,7 +11,7 @@ struct BagSayfasi: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 16) {
-                Text("Cihaz bağla").font(.title2.bold())
+                Text("Cihaz bağla").font(.title2.bold()).frame(maxWidth: .infinity, minHeight: 44).overlay(alignment: .trailing) { RehberDugmesi() }
                 Text("Bilgisayarda ya da Android'de PC Kumanda'yı açın, kodu gösterip buraya okutun.").multilineTextAlignment(.center).foregroundColor(.secondary)
                 ZStack {
                     Color.black

@@ -7,6 +7,7 @@ final class Denemeler: XCTestCase {
 
     override func setUp() async throws {
         continueAfterFailure = true
+        await MainActor.run { app.launchArguments = ["-rehberGoruldu", "YES"] }
         try await sunucu("sifirla")
     }
 
@@ -606,5 +607,36 @@ final class Denemeler: XCTestCase {
         cek("84-buyuk-yatay")
         app.buttons["Küçült"].tap()
         gor(ekran1)
+    }
+
+    @MainActor func test12RehberOnizlemeKucultme() async throws {
+        app.launchArguments = []
+        app.launch()
+        gor(app.buttons["Anladım"], 60)
+        cek("90-rehber")
+        app.buttons["Anladım"].tap()
+        let onizle = app.buttons["Not Defteri önizle"]
+        gor(onizle, 30)
+        try await bekle(4)
+        cek("91-kucuk-resimler")
+        onizle.tap()
+        gor(app.images["Not Defteri önizlemesi"])
+        cek("92-onizleme")
+        app.buttons["Öne getir"].tap()
+        try await bekle(1)
+        try await gitti(#"["one", {"ad": "Not Defteri""#)
+        app.buttons["Not Defteri küçült"].tap()
+        try await bekle(1)
+        try await gitti(#"["kucult", {"ad": "Not Defteri""#)
+        onizle.tap()
+        gor(app.staticTexts["Pencere küçültülmüş ya da kapanmış"])
+        app.buttons["Kapat"].tap()
+        app.buttons["Cihazlar nasıl bağlanır?"].tap()
+        gor(app.buttons["Anladım"])
+        app.buttons["Anladım"].tap()
+        XCTAssertTrue(app.buttons["Anladım"].waitForNonExistence(timeout: 5))
+        app.terminate()
+        app.launch()
+        gor(onizle, 60)  // rehber bir kez gösterilir
     }
 }

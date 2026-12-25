@@ -9,6 +9,8 @@ struct UygulamaListesi: View {
     @State private var haber = Haberci.ortak.acik(.bilgisayar)
     @State private var duzenler = Duzenler.oku()
     @State private var yeniDuzen = false
+    @State private var bakilan: Uygulamalar.Acik?
+    @State private var resimler: [Int: Data] = [:]  // pencere → küçük görüntüsü
     @AppStorage("sik") private var sikVeri = Data()  // ad → bu telefondan kaç kez açıldı
 
     var body: some View {
@@ -43,6 +45,8 @@ struct UygulamaListesi: View {
             }
         }
         .tazelenir(etkin) { await tazele() }
+        .tazelenir(etkin && d != nil && bakilan == nil, aralik: 10) { await resimleriTazele() }
+        .sheet(item: $bakilan) { u in PencereOnizleme(u: u, one: { one(u) }, kucult: { kucult(u) }).sorular().environmentObject(m) }
         .sheet(isPresented: $yeniDuzen) {
             DuzenYap(kisayollar: d?.kisayollar ?? []) { z in
                 duzenler.removeAll { $0.ad == z.ad }
@@ -54,9 +58,13 @@ struct UygulamaListesi: View {
 
     private func satir(_ u: Uygulamalar.Acik) -> some View {
         HStack(spacing: 0) {
-            Button {
-                m.yap { try await Baglanti.iste("one", ["pid": u.pid, "ad": u.ad, "pencere": u.pencere]); m.bildir(u.ad + " öne geldi") }
-            } label: {
+            Button { bakilan = u } label: {
+                ZStack {
+                    Color(.tertiarySystemFill)
+                    if let r = resimler[u.pencere].flatMap(UIImage.init) { Image(uiImage: r).resizable().scaledToFit() } else { Image(systemName: "macwindow").foregroundColor(.secondary) }
+                }.frame(width: 60, height: 40).clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous)).padding(.trailing, 10).frame(minHeight: 48).contentShape(Rectangle())
+            }.buttonStyle(.plain).accessibilityLabel(u.ad + " önizle")
+            Button { one(u) } label: {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(u.ad).lineLimit(1)
                     if u.donuk { Text("Yanıt vermiyor").font(.footnote).foregroundColor(.red) }
@@ -65,13 +73,35 @@ struct UygulamaListesi: View {
                 }.frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).padding(.vertical, 6).contentShape(Rectangle())
             }.buttonStyle(.plain).accessibilityLabel(u.ad + ", " + u.baslik).accessibilityHint("Öne getirir")
             if let secili = u.haber { zil(u, secili && haber) }
+            Button { kucult(u) } label: { Image(systemName: "minus").foregroundColor(.secondary).frame(width: 40, height: 48).contentShape(Rectangle()) }
+                .buttonStyle(.plain).accessibilityLabel(u.ad + " küçült")
             carpi(u.ad + " kapat") { m.yap { try await bitir(u) } }
-        }.padding(.leading, 14)
+        }.padding(.leading, 10)
+    }
+
+    private func one(_ u: Uygulamalar.Acik) {
+        m.yap { try await Baglanti.iste("one", ["pid": u.pid, "ad": u.ad, "pencere": u.pencere]); m.bildir(u.ad + " öne geldi") }
+    }
+
+    private func kucult(_ u: Uygulamalar.Acik) {
+        m.yap { try await Baglanti.iste("kucult", ["pid": u.pid, "ad": u.ad, "pencere": u.pencere]); m.bildir(u.ad + " küçültüldü") }
+    }
+
+    private func resimleriTazele() async {
+        let acik = d?.acik ?? []
+        resimler = resimler.filter { r in acik.contains { $0.pencere == r.key } }
+        for u in acik {
+            do {
+                if let yeni = try await PencereResmi.al(u.pencere, eski: resimler[u.pencere]) { resimler[u.pencere] = yeni }
+            } catch let h as Hata where !h.kopuk {
+                resimler[u.pencere] = nil  // küçültülmüş ya da kapanmış
+            } catch { return }
+        }
     }
 
     private func zil(_ u: Uygulamalar.Acik, _ acik: Bool) -> some View {
         Button { m.yap { try await haberSec(u, !acik) } } label: {
-            Image(systemName: acik ? "bell.fill" : "bell").foregroundColor(acik ? .accentColor : .secondary).frame(width: 44, height: 48).contentShape(Rectangle())
+            Image(systemName: acik ? "bell.fill" : "bell").foregroundColor(acik ? .accentColor : .secondary).frame(width: 40, height: 48).contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityLabel(u.ad + " kapanınca bildir").accessibilityValue(acik ? "Açık" : "Kapalı")
     }
 

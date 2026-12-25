@@ -19,7 +19,7 @@ ILK = [dict(pid=p, ad=a, pencere=p * 10 + i, baslik=b, adet=k, donuk=d, gb=g, ha
     (2, "Not Defteri", "teklif.txt", 0, 1, True, 0), (3, "Oyun", "Oyun", 0, 1, False, 1.4))]
 KISAYOLLAR = ["Blender", "Google Chrome", "Opera GX Internet Browser", "Ses Değiştirici", "Steam", "TeamSpeak"]
 SESLER = {"Efekt": ["Zil.mp3"], "Favoriler": ["Alkış.mp3", "Davul.mp3", "Uzun adlı bir ses dosyası örneği.mp3"]}
-duy = [False]
+duy, kucuk = [False], set()
 acik, olay, hiz, durum, ses = [dict(u) for u in ILK], [], {"giden": 0, "son": 0, "buyuk": 0, "konus": 0}, {}, {"seviye": 35, "sessiz": False}
 kapanis, son = [None], [""]
 
@@ -71,6 +71,7 @@ class S(BaseHTTPRequestHandler):
             acik[:], kapanis[0] = [dict(u) for u in ILK], None
             deneme_dosya.hazirla()
             duy[0] = False
+            kucuk.clear()
             olay.clear(), durum.clear(), ses.update(seviye=35, sessiz=False)
             return self.yolla(200, {})
         if self.path.startswith("/durum/"):
@@ -110,6 +111,11 @@ class S(BaseHTTPRequestHandler):
             return self.yolla(409, "Bilgisayar kilitli ya da yönetici izni soruyor")
         if uc.startswith("ekran/"):
             return self.yolla(200, dosya("deneme.jpg"), "image/jpeg")
+        if uc.startswith("pencere/"):
+            if int(uc.split("/")[1]) in kucuk:
+                return self.yolla(404, "Pencere küçültülmüş ya da kapanmış")
+            resim = dosya("deneme.jpg")
+            return self.yolla(204) if self.headers.get("X-Resim") == hashlib.md5(resim).hexdigest() else self.yolla(200, resim, "image/jpeg")
         if uc.startswith("simge/"):
             return self.yolla(200, dosya("deneme.png"), "image/png")
         ana = dict(ses)
@@ -204,6 +210,8 @@ class S(BaseHTTPRequestHandler):
             cevap = {"sonuc": "acik" if g["ad"] == "Not Defteri" and not g["zorla"] else "kapandi"}
             if cevap["sonuc"] == "kapandi":
                 acik[:] = [u for u in acik if u["pencere"] != g["pencere"]]
+        if uc == "kucult":
+            kucuk.add(g["pencere"])
         if uc == "duy":
             duy[0] = g["ac"]
         if uc == "ses" and g["ad"] is None:
