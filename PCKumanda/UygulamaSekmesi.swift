@@ -6,6 +6,7 @@ struct UygulamaListesi: View {
     @EnvironmentObject private var m: Merkez
     @State private var d: Uygulamalar?
     @State private var engel: String?
+    @State private var gecikme: Int?  // ms
     @State private var haber = Haberci.ortak.acik(.bilgisayar)
     @State private var duzenler = Duzenler.oku()
     @State private var yeniDuzen = false
@@ -18,6 +19,8 @@ struct UygulamaListesi: View {
             if let engel { Not(engel) }
             if let d {
                 Baslik("Açık olanlar")
+                Text((gecikme.map { "Gecikme \($0) ms · " } ?? "") + "Bellek %\(d.toplam.bellek) · İşlemci %\(d.toplam.islemci) · Ekran kartı %\(d.toplam.gpu)")
+                    .font(.footnote.monospacedDigit()).foregroundColor(.secondary).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 4)
                 Kart {
                     ForEach(d.acik) { u in
                         if u.id != d.acik.first?.id { Divider().padding(.leading, 14) }
@@ -45,6 +48,10 @@ struct UygulamaListesi: View {
             }
         }
         .tazelenir(etkin) { await tazele() }
+        .tazelenir(etkin, aralik: 5) {  // küçük bir isteğin telefondan bilgisayara gidip dönmesi
+            let bas = Date()
+            gecikme = (try? await Baglanti.iste("kayit")) == nil ? nil : Int(Date().timeIntervalSince(bas) * 1000)
+        }
         .tazelenir(etkin && d != nil && bakilan == nil, aralik: 10) { await resimleriTazele() }
         .sheet(item: $bakilan) { u in PencereOnizleme(u: u, one: { one(u) }, kucult: { kucult(u) }).sorular().environmentObject(m) }
         .sheet(isPresented: $yeniDuzen) {
@@ -69,7 +76,7 @@ struct UygulamaListesi: View {
                     Text(u.ad).lineLimit(1)
                     if u.donuk { Text("Yanıt vermiyor").font(.footnote).foregroundColor(.red) }
                     if u.baslik != u.ad { Text(u.baslik).font(.footnote).foregroundColor(.secondary).lineLimit(1) }
-                    if u.gb >= 1 { Text("Bellek: " + String(format: "%.1f", u.gb).replacingOccurrences(of: ".", with: ",") + " GB").font(.footnote).foregroundColor(.secondary) }
+                    Text(String(format: "%.1f", u.gb).replacingOccurrences(of: ".", with: ",") + " GB · İşlemci %\(u.islemci) · Ekran kartı %\(u.gpu)").font(.footnote.monospacedDigit()).foregroundColor(.secondary).lineLimit(1).minimumScaleFactor(0.8)
                 }.frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).padding(.vertical, 6).contentShape(Rectangle())
             }.buttonStyle(.plain).accessibilityLabel(u.ad + ", " + u.baslik).accessibilityHint("Öne getirir")
             if let secili = u.haber { zil(u, secili && haber) }

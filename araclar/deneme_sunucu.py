@@ -14,7 +14,7 @@ import deneme_dosya
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 KLASOR = os.path.dirname(os.path.abspath(__file__))
-ILK = [dict(pid=p, ad=a, pencere=p * 10 + i, baslik=b, adet=k, donuk=d, gb=g, haber=p == 3) for p, a, b, i, k, d, g in (
+ILK = [dict(pid=p, ad=a, pencere=p * 10 + i, baslik=b, adet=k, donuk=d, gb=g, islemci=p * 4, gpu=p * 10, haber=p == 3) for p, a, b, i, k, d, g in (
     (1, "Google Chrome", "Uzun bir sayfa başlığı, satıra sığmayacak kadar uzun olsun diye", 0, 2, False, 2.3), (1, "Google Chrome", "Sekme 2", 1, 2, False, 2.3),
     (2, "Not Defteri", "teklif.txt", 0, 1, True, 0), (3, "Oyun", "Oyun", 0, 1, False, 1.4))]
 KISAYOLLAR = ["Blender", "Google Chrome", "Opera GX Internet Browser", "Ses Değiştirici", "Steam", "TeamSpeak"]
@@ -126,7 +126,7 @@ class S(BaseHTTPRequestHandler):
         ana = dict(ses)
         if "yavas" in durum and uc == "ses":
             time.sleep(3)
-        cevap = {"ekran": {"ekranlar": [[1920, 1080], [1920, 1080]]}, "uygulama": {"acik": acik, "kapanan": ["Oyun 22:35"], "kisayollar": KISAYOLLAR},
+        cevap = {"ekran": {"ekranlar": [[1920, 1080], [1920, 1080]]}, "uygulama": {"acik": acik, "kapanan": ["Oyun 22:35"], "kisayollar": KISAYOLLAR, "toplam": {"bellek": 44, "islemci": 18, "gpu": 43}},
                  "ses": {"calan": "Parça · Sanatçı", "ana": ana, "cikislar": [dict(id="a", ad="Hoparlör", secili=True), dict(id="b", ad="Monitör", secili=False)],
                          "uygulamalar": [dict(ad="Google Chrome", seviye=60, sessiz=False, duy=duy[0]), dict(ad="Sistem sesleri", seviye=100, sessiz=True, duy=None)], "duyKapali": []},
                  "pano": {"sesler": None if "panosuz" in durum else SESLER}, 

@@ -86,10 +86,11 @@ struct Sonuc: Decodable { let sonuc: String }
 
 struct Uygulamalar: Decodable, Equatable {
     struct Acik: Decodable, Equatable, Identifiable {
-        let pid: Int, ad: String, pencere: Int, baslik: String, adet: Int, donuk: Bool, gb: Double, haber: Bool?  // kapanınca bildirim; nil: seçilemez
+        let pid: Int, ad: String, pencere: Int, baslik: String, adet: Int, donuk: Bool, gb: Double, islemci: Int, gpu: Int, haber: Bool?  // kapanınca bildirim; nil: seçilemez
         var id: Int { pencere }
     }
-    let acik: [Acik], kapanan: [String], kisayollar: [String]
+    struct Yuk: Decodable, Equatable { let bellek: Int, islemci: Int, gpu: Int }
+    let acik: [Acik], kapanan: [String], kisayollar: [String], toplam: Yuk
 }
 
 struct Sesler: Decodable, Equatable {
