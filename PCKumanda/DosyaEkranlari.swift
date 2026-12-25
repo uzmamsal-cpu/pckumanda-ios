@@ -232,7 +232,20 @@ struct KlasorEkrani: View {
                 if son || bulunan != nil, let ust = Self.ustKlasor(o.yol) {
                     Button { klasoruAc(ust) } label: { Label("Klasörünü aç", systemImage: "folder") }
                 }
+                if o.cihaz == .bilgisayar { Button { linkVer(o) } label: { Label("Link ver (24 saat)", systemImage: "link") } }
             }
+        }
+    }
+
+    /// Linki olan, uygulamasız indirir; dosya bilgisayardan gider
+    func linkVer(_ o: Oge) {
+        struct Cevap: Decodable { let link: URL }
+        Task {
+            do {
+                hata = nil
+                let c: Cevap = try await Baglanti.al("paylas", ["yol": o.yol])
+                paylasimSayfasi(c.link)
+            } catch { hata = (error as? Hata)?.mesaj ?? "Link alınamadı" }
         }
     }
 

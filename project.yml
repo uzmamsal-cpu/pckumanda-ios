@@ -26,8 +26,8 @@ targets:
       properties:
         CFBundleDisplayName: PC Kumanda
         CFBundleDevelopmentRegion: tr
-        CFBundleShortVersionString: "3.4"
-        CFBundleVersion: "15"
+        CFBundleShortVersionString: "3.5"
+        CFBundleVersion: "16"
         LSRequiresIPhoneOS: true
         UILaunchScreen: {}
         NSMicrophoneUsageDescription: Bilgisayardaki sesli sohbette telefonunuzla konuşmak için.
@@ -65,8 +65,8 @@ targets:
       path: Bildirim/Info.plist
       properties:
         CFBundleDisplayName: PC Kumanda
-        CFBundleShortVersionString: "3.4"
-        CFBundleVersion: "15" # uygulamanınkiyle aynı olmalı
+        CFBundleShortVersionString: "3.5"
+        CFBundleVersion: "16" # uygulamanınkiyle aynı olmalı
         NSExtension: {NSExtensionPointIdentifier: com.apple.usernotifications.service, NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).Bildirim}
     entitlements:
       path: build/Bildirim.entitlements
