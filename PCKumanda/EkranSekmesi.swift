@@ -83,7 +83,7 @@ struct BuyukEkran: View {
                 Text(yazi).font(.subheadline.weight(.semibold)).foregroundColor(.white).padding(.horizontal, 16).padding(.vertical, 10)
                     .background(Color.black.opacity(0.75), in: Capsule()).frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, 24).allowsHitTesting(false)
             }
-            if !klavye { VStack(spacing: boyutu == .compact ? 6 : 10) {  // klavye açıkken yer dar
+            if !klavye { VStack(spacing: boyutu == .compact ? 2 : 10) {  // klavye açıkken yer dar; yanda 7 düğme 375 birime sığmalı
                 dugme("xmark", "Küçült") { kapat() }
                 Spacer()
                 Menu {
@@ -94,7 +94,7 @@ struct BuyukEkran: View {
                 if oranlar.count > 1 { dugme("rectangle.on.rectangle", "Öteki ekran") { sira = (sira + 1) % oranlar.count } }
                 KayitDugmesi(ekran: sira, buyuk: true) { soyle($0) }
                 dugme("square.and.arrow.down", "Kaydet") { kaydet() }.disabled(kaydediyor)
-            }.padding(.vertical, boyutu == .compact ? 12 : 64).padding(.trailing, 14).frame(maxWidth: .infinity, alignment: .trailing) }
+            }.padding(.vertical, boyutu == .compact ? 6 : 64).padding(.trailing, 14).frame(maxWidth: .infinity, alignment: .trailing) }
         }
         .ignoresSafeArea(.container)  // klavye açılınca görüntü üstüne sığar
         .background(Color.black.ignoresSafeArea())
