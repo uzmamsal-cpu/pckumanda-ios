@@ -19,9 +19,13 @@ ILK = [dict(pid=p, ad=a, pencere=p * 10 + i, baslik=b, adet=k, donuk=d, gb=g, ha
     (2, "Not Defteri", "teklif.txt", 0, 1, True, 0), (3, "Oyun", "Oyun", 0, 1, False, 1.4))]
 KISAYOLLAR = ["Blender", "Google Chrome", "Opera GX Internet Browser", "Ses Değiştirici", "Steam", "TeamSpeak"]
 SESLER = {"Efekt": ["Zil.mp3"], "Favoriler": ["Alkış.mp3", "Davul.mp3", "Uzun adlı bir ses dosyası örneği.mp3"]}
-duy, kucuk = [False], set()
+duy, kucuk, kayit = [False], set(), [None]
 acik, olay, hiz, durum, ses = [dict(u) for u in ILK], [], {"giden": 0, "son": 0, "buyuk": 0, "konus": 0}, {}, {"seviye": 35, "sessiz": False}
 kapanis, son = [None], [""]
+
+
+def kayit_durumu():
+    return {"sure": int(time.time() - kayit[0]) if kayit[0] else None, "son": "" if kayit[0] else "Kaydedildi: Videolar → Ekran kayıtları → Ekran.mp4"}
 
 
 def dosya(ad):
@@ -72,6 +76,7 @@ class S(BaseHTTPRequestHandler):
             deneme_dosya.hazirla()
             duy[0] = False
             kucuk.clear()
+            kayit[0] = None
             olay.clear(), durum.clear(), ses.update(seviye=35, sessiz=False)
             return self.yolla(200, {})
         if self.path.startswith("/durum/"):
@@ -126,7 +131,7 @@ class S(BaseHTTPRequestHandler):
                          "uygulamalar": [dict(ad="Google Chrome", seviye=60, sessiz=False, duy=duy[0]), dict(ad="Sistem sesleri", seviye=100, sessiz=True, duy=None)], "duyKapali": []},
                  "pano": {"sesler": None if "panosuz" in durum else SESLER}, 
                  "guc": {"acilis": "1", "bilgisayar": "İşlemci %8 · Bellek %44 · C: 340 GB boş · 5 saattir açık", "kapanis": kapanis[0]},
-                 "gecmis": {"haberler": [dict(no=2, baslik="Oyun kapandı", yazi="", saat="Bugün 02:50"), dict(no=1, baslik="Oyun bağlantısı koptu", yazi="Oyun açık ama bağlı değil", saat="24 Ara 21:05")]},
+                 "kayit": kayit_durumu(), "gecmis": {"haberler": [dict(no=2, baslik="Oyun kapandı", yazi="", saat="Bugün 02:50"), dict(no=1, baslik="Oyun bağlantısı koptu", yazi="Oyun açık ama bağlı değil", saat="24 Ara 21:05")]},
                  "cihazlar": {"cihazlar": [dict(tur="iphone", ad="iPhone")] + [dict(tur="android", ad="Deneme Android")] * ("ayri" not in durum)}}.get(uc)
         self.yolla(200 if cevap else 404, cevap or "Yok")
 
@@ -210,6 +215,9 @@ class S(BaseHTTPRequestHandler):
             cevap = {"sonuc": "acik" if g["ad"] == "Not Defteri" and not g["zorla"] else "kapandi"}
             if cevap["sonuc"] == "kapandi":
                 acik[:] = [u for u in acik if u["pencere"] != g["pencere"]]
+        if uc == "kayit":
+            kayit[0] = time.time() if "ekran" in g else None
+            cevap = kayit_durumu()
         if uc == "kucult":
             kucuk.add(g["pencere"])
         if uc == "duy":

@@ -639,4 +639,21 @@ final class Denemeler: XCTestCase {
         app.launch()
         gor(onizle, 60)  // rehber bir kez gösterilir
     }
+
+    @MainActor func test13EkranKaydi() async throws {
+        app.launch()
+        gor(app.buttons["Ekranı kaydet"], 60)
+        app.buttons["Ekranı kaydet"].tap()
+        gor(app.buttons["Kaydı bitir"])
+        try await gitti(#"["kayit", {"ekran": 0}]"#)
+        try await bekle(3)
+        cek("95-kayit")
+        app.buttons["Büyüt"].tap()
+        gor(app.buttons["Küçült"])
+        let bitir = app.buttons.matching(identifier: "Kaydı bitir").allElementsBoundByIndex.last { $0.isHittable }
+        XCTAssertNotNil(bitir)
+        cek("96-kayit-buyuk")
+        bitir?.tap()
+        gor(app.staticTexts["Kaydedildi: Videolar → Ekran kayıtları → Ekran.mp4"])
+    }
 }

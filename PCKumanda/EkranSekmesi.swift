@@ -36,6 +36,7 @@ struct EkranSekmesi: View {
             HStack(spacing: 4) {
                 Picker("Dokununca", selection: $kip) { ForEach(Kip.allCases, id: \.self) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented)
                 kucuk("keyboard", "Klavye") { klavye.toggle() }
+                KayitDugmesi(ekran: sira, buyuk: false) { m.bildir($0) }
                 if ekranlar.count > 1 { kucuk("rectangle.on.rectangle", "Öteki ekran") { sira = (sira + 1) % ekranlar.count } }
                 kucuk("arrow.up.left.and.arrow.down.right", "Büyüt") { buyuk = true }
             }
@@ -44,7 +45,7 @@ struct EkranSekmesi: View {
     }
 
     private func kucuk(_ simge: String, _ ad: String, _ is_: @escaping () -> Void) -> some View {
-        Button(action: is_) { Image(systemName: simge).frame(width: 44, height: 44).contentShape(Rectangle()) }.accessibilityLabel(ad)
+        Button(action: is_) { Image(systemName: simge).frame(width: 40, height: 44).contentShape(Rectangle()) }.accessibilityLabel(ad)
     }
 
     private func oran(_ i: Int) -> CGFloat {
@@ -91,6 +92,7 @@ struct BuyukEkran: View {
                 dugme("keyboard", "Klavye") { klavye = true }
                 dugme("rotate.right", "Çevir") { Temsilci.cevir(Temsilci.yatay ? .portrait : .landscape) }
                 if oranlar.count > 1 { dugme("rectangle.on.rectangle", "Öteki ekran") { sira = (sira + 1) % oranlar.count } }
+                KayitDugmesi(ekran: sira, buyuk: true) { soyle($0) }
                 dugme("square.and.arrow.down", "Kaydet") { kaydet() }.disabled(kaydediyor)
             }.padding(.vertical, boyutu == .compact ? 12 : 64).padding(.trailing, 14).frame(maxWidth: .infinity, alignment: .trailing) }
         }
@@ -118,6 +120,16 @@ struct BuyukEkran: View {
     private func simge(_ ad: String) -> some View {
         Image(systemName: ad).font(.system(size: 18, weight: .semibold)).foregroundColor(.white).frame(width: 48, height: 48)
             .background(Color.black.opacity(0.55), in: Circle()).overlay(Circle().stroke(Color.white.opacity(0.25)))
+    }
+
+    private func soyle(_ s: String) {
+        kaydediyor = true
+        yazi = s
+        Task {
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
+            yazi = nil
+            kaydediyor = false
+        }
     }
 
     private func kaydet() {
