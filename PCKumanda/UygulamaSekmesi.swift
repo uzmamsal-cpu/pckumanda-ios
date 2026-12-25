@@ -12,6 +12,8 @@ struct UygulamaListesi: View {
     @State private var yeniDuzen = false
     @State private var bakilan: Uygulamalar.Acik?
     @State private var resimler: [Int: Data] = [:]  // pencere → küçük görüntüsü
+    @State private var aranan = ""
+    @FocusState private var araniyor: Bool
     @AppStorage("sik") private var sikVeri = Data()  // ad → bu telefondan kaç kez açıldı
 
     var body: some View {
@@ -37,8 +39,19 @@ struct UygulamaListesi: View {
                         }
                     }
                 }
+                Kart {
+                    HStack(spacing: 8) {
+                        Image(systemName: "magnifyingglass").foregroundColor(.secondary).accessibilityHidden(true)
+                        TextField("Program ara", text: $aranan).focused($araniyor).autocorrectionDisabled().textInputAutocapitalization(.never).submitLabel(.done)
+                        if !aranan.isEmpty {
+                            Button { aranan = "" } label: { Image(systemName: "xmark.circle.fill").foregroundColor(.secondary).frame(width: 44, height: 44) }.buttonStyle(.plain).accessibilityLabel("Aramayı temizle")
+                        }
+                    }.padding(.leading, 14).frame(minHeight: 48)
+                }
+                let bulunan = sirali(d.kisayollar).filter { Self.uyar($0, aranan) }
+                if bulunan.isEmpty && !aranan.isEmpty { Not("Masaüstünde yok") }
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
-                    ForEach(sirali(d.kisayollar), id: \.self) { ad in
+                    ForEach(bulunan, id: \.self) { ad in
                         Button { ac(ad) } label: { KisayolEtiketi(ad: ad) }.buttonStyle(KartDugme(hiza: .leading)).accessibilityLabel(ad)
                     }
                 }
@@ -154,7 +167,15 @@ struct UygulamaListesi: View {
         }
     }
 
+    /// Büyük küçük harf ve Türkçe harf farkı aranmaz: "ses degis" Ses Değiştirici'yi bulur
+    static func uyar(_ ad: String, _ aranan: String) -> Bool {
+        func duz(_ s: String) -> String { s.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).replacingOccurrences(of: "ı", with: "i").trimmingCharacters(in: .whitespaces) }
+        return aranan.allSatisfy(\.isWhitespace) || duz(ad).contains(duz(aranan))
+    }
+
     private func ac(_ ad: String) {
+        aranan = ""
+        araniyor = false
         m.yap {
             try await Baglanti.iste("ac", ["ad": ad])
             m.bildir(ad + " açılıyor")

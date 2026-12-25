@@ -160,6 +160,17 @@ final class Denemeler: XCTestCase {
         onayla("Sil")
         try await bekle(1)
         XCTAssertFalse(app.buttons["Oyun düzenini aç"].exists)
+        app.swipeUp()
+        let ara = app.textFields["Program ara"]
+        gor(ara)
+        ara.tap()
+        ara.typeText("blen")
+        gor(app.buttons["Blender"])
+        XCTAssertFalse(app.buttons["Steam"].exists, "arama süzmedi")
+        cek("34-arama")
+        app.buttons["Blender"].tap()
+        try await bekle(2)
+        try await gitti(#"["ac", {"ad": "Blender"}]"#)
     }
 
     @MainActor func kaydir(_ s: XCUIElement) {

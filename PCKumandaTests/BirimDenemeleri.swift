@@ -110,6 +110,12 @@ final class BirimDenemeleri: XCTestCase {
         do { try await Baglanti.iste("guc", nil); XCTFail("yabancı sertifikayla konuştu") } catch let h as Hata { XCTAssertTrue(h.kopuk) }
     }
 
+    func testProgramArama() {
+        for a in ["ses degis", "DEĞİŞ", " ses", "", " ", "tırıcı"] { XCTAssertTrue(UygulamaListesi.uyar("Ses Değiştirici", a), a) }
+        XCTAssertFalse(UygulamaListesi.uyar("Ses Değiştirici", "steam"))
+        XCTAssertTrue(UygulamaListesi.uyar("AĞ IZLEME", "ağ ız"))
+    }
+
     /// Bilgisayarın paketleri (libopus, 500 Hz) açılır; telefonunki de kendi çözücüsünden geçer
     func testKonusmaSesi() throws {
         func ton(_ b: [AVAudioPCMBuffer]) -> (tepe: Float, hz: Int) {
