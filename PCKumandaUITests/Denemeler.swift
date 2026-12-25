@@ -495,7 +495,7 @@ final class Denemeler: XCTestCase {
             cek("70-izin")
             izin.tap()
         }
-        gor(ilk, 30)
+        _ = ilk.waitForExistence(timeout: 30)  // birkaç saniye durup kayboluyor, yavaş Mac kaçırabiliyor; asıl deneme aşağıda uygulama kapalıyken
         cek("71-deneme")
         try await bekle(2)
         XCTAssertEqual(anahtar.value as? String, "Açık")
