@@ -105,4 +105,12 @@ struct Sesler: Decodable, Equatable {
 
 struct Pano: Decodable, Equatable { let sesler: [String: [String]]? }
 struct Guc: Decodable, Equatable { let acilis: String, bilgisayar: String, kapanis: String? }
+struct Gecmis: Decodable, Equatable {
+    struct Haber: Decodable, Equatable, Identifiable {
+        let no: Int, baslik, yazi, saat: String
+        var id: Int { no }
+    }
+    let haberler: [Haber]
+}
+
 struct Kalan: Decodable { let kalan: Int }

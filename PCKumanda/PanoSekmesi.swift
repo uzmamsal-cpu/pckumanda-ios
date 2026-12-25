@@ -1,5 +1,20 @@
 import SwiftUI
 
+/// Altta en çok beş simge sığar: ses panosu Ses sekmesinin içinde
+struct SesVePano: View {
+    @State private var pano = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Picker("Bölüm", selection: $pano) {
+                Text("Ses").tag(false)
+                Text("Pano").tag(true)
+            }.pickerStyle(.segmented).frame(maxWidth: 640).padding(.horizontal, 16).padding(.vertical, 6)
+            if pano { PanoSekmesi() } else { SesSekmesi() }
+        }.background(Color(.systemGroupedBackground).ignoresSafeArea())
+    }
+}
+
 struct PanoSekmesi: View {
     private let program = "Ses Değiştirici"
     @EnvironmentObject private var m: Merkez

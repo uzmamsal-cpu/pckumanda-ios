@@ -80,9 +80,9 @@ struct Ana: View {
                     } else {
                         TabView {
                             EkranSekmesi().tabItem { Label("Ekran", systemImage: "display") }
-                            SesSekmesi().tabItem { Label("Ses", systemImage: "speaker.wave.2") }
+                            BildirimSekmesi().tabItem { Label("Bildirimler", systemImage: "bell") }
+                            SesVePano().tabItem { Label("Ses", systemImage: "speaker.wave.2") }
                             Gezgin(cihaz: .bilgisayar).tabItem { Label("Dosyalar", systemImage: "folder") }
-                            PanoSekmesi().tabItem { Label("Pano", systemImage: "music.note.list") }
                             GucSekmesi().tabItem { Label("Güç", systemImage: "power") }
                         }
                     }

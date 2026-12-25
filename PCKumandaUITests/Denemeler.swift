@@ -191,7 +191,7 @@ final class Denemeler: XCTestCase {
         try await bekle(1)
         try await gitti(#"["cikis", {"id": "b"}]"#)
         try await gitti(#"["tus", {"tus": "oynat"}]"#)
-        sekme("Pano")
+        app.buttons["Pano"].tap()
         gor(app.buttons["Favoriler"])
         app.buttons["Favoriler"].tap()
         gor(app.buttons["Alkış"])
@@ -502,6 +502,16 @@ final class Denemeler: XCTestCase {
         try await bekle(2)
         XCTAssertEqual(anahtar.value as? String, "Kapalı")
         cek("73-kapali")
+    }
+
+    @MainActor func test11Bildirimler() async throws {
+        app.launch()
+        sekme("Bildirimler")
+        gor(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Oyun kapandı'")).firstMatch)
+        cek("95-bildirimler")
+        sekme("Ses")
+        try await bekle(3)
+        cek("96-ses-pano")
     }
 
     @MainActor func test10Klavye() async throws {
