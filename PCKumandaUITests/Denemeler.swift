@@ -159,6 +159,11 @@ final class Denemeler: XCTestCase {
         onayla("Sil")
         try await bekle(1)
         XCTAssertFalse(app.buttons["Oyun düzenini aç"].exists)
+    }
+
+    @MainActor func test3Arama() async throws {
+        app.launch()
+        gor(app.buttons["Not Defteri kapat"], 60)
         app.swipeUp()
         let ara = app.textFields["Program ara"]
         gor(ara)
