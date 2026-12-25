@@ -198,7 +198,7 @@ class S(BaseHTTPRequestHandler):
         if uc == "bildirim" and self.server.server_port == 8898:
             apple("Bildirimler açık", "Uygulama kapalıyken de haber gelir")
         if uc == "fare":
-            cevap = {"x": 0.5, "y": 0.5}
+            cevap = {} if g["is"] == "yaz" else {"x": 0.5, "y": 0.9, "yazi": "yazi" in durum and g["is"] == "tikla"}
         if uc == "bitir":
             cevap = {"sonuc": "acik" if g["ad"] == "Not Defteri" and not g["zorla"] else "kapandi"}
             if cevap["sonuc"] == "kapandi":

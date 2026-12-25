@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Ekrana dokununca ne olur
 enum Kip: String, CaseIterable {
-    case bak = "Bak", fare = "Fare", dokun = "Dokunmatik"
+    case bak = "Bak", fare = "Fare", dokun = "Dokun"
 
     var simge: String {
         switch self {
@@ -17,9 +17,10 @@ enum Kip: String, CaseIterable {
 @MainActor
 final class Fare {
     struct Olay {
-        var is_: String, ekran: Int, x: Double?, y: Double?, tus = "sol"
+        var is_: String, ekran: Int, x: Double?, y: Double?, tus = "sol", metin: String? = nil
 
         var govde: [String: Any] {
+            if let metin { return ["is": is_, "ekran": ekran, "metin": metin] }
             var g: [String: Any] = ["is": is_, "ekran": ekran, "tus": tus]
             g["x"] = x
             g["y"] = y
@@ -27,17 +28,18 @@ final class Fare {
         }
     }
 
-    private struct Yer: Decodable { let x, y: Double }
+    private struct Yer: Decodable { let x, y: Double, yazi: Bool? }
     private let uc: String, tur: Tur
     private var sira: [Olay] = [], calisiyor = false
 
     init(_ uc: String = "fare", _ tur: Tur = .bilgisayar) { (self.uc, self.tur) = (uc, tur) }
 
-    var imlec: (CGPoint) -> Void = { _ in }, hata: (String) -> Void = { _ in }
+    var imlec: (CGPoint) -> Void = { _ in }, hata: (String) -> Void = { _ in }, yaziYeri: () -> Void = {}
 
     nonisolated static func ekle(_ sira: inout [Olay], _ o: Olay) {
         if let son = sira.last, son.is_ == o.is_, son.ekran == o.ekran {
             if o.is_ == "git" { return sira[sira.count - 1] = o }
+            if o.is_ == "yaz", let once = son.metin, let yeni = o.metin, once.count + yeni.count <= 500 { return sira[sira.count - 1].metin = once + yeni }
             if o.is_ == "kay" || o.is_ == "teker" {
                 sira[sira.count - 1].x = (son.x ?? 0) + (o.x ?? 0)
                 sira[sira.count - 1].y = (son.y ?? 0) + (o.y ?? 0)
@@ -47,8 +49,8 @@ final class Fare {
         sira.append(o)
     }
 
-    func yolla(_ is_: String, _ ekran: Int, _ yer: CGPoint? = nil, tus: String = "sol") {
-        Self.ekle(&sira, Olay(is_: is_, ekran: ekran, x: yer.map { Double($0.x) }, y: yer.map { Double($0.y) }, tus: tus))
+    func yolla(_ is_: String, _ ekran: Int, _ yer: CGPoint? = nil, tus: String = "sol", metin: String? = nil) {
+        Self.ekle(&sira, Olay(is_: is_, ekran: ekran, x: yer.map { Double($0.x) }, y: yer.map { Double($0.y) }, tus: tus, metin: metin))
         guard !calisiyor else { return }
         calisiyor = true
         Task {
@@ -57,7 +59,10 @@ final class Fare {
                     var istek = try Baglanti.istek(uc, sira.removeFirst().govde, Bag.al(tur))
                     istek.timeoutInterval = 5
                     let veri = try await Baglanti.gonder(istek, tur)
-                    if let y = try? JSONDecoder().decode(Yer.self, from: veri) { imlec(CGPoint(x: y.x, y: y.y)) }
+                    if let y = try? JSONDecoder().decode(Yer.self, from: veri) {
+                        imlec(CGPoint(x: y.x, y: y.y))
+                        if y.yazi == true { yaziYeri() }  // yazı kutusuna tıklandı
+                    }
                 } catch {
                     sira.removeAll()  // kopukken yapılan tıklamalar bağlantı gelince topluca basılmasın
                     hata((error as? Hata)?.mesaj ?? "Gönderilemedi")

@@ -10,6 +10,7 @@ struct EkranSekmesi: View {
     @State private var sira = 0
     @State private var kip = Kip.bak  // saklanmaz: uygulama her açılışta yalnız bakar, yanlışlıkla tıklanmaz
     @State private var gorunur = false
+    @State private var klavye = false
 
     var body: some View {
         Sayfa {
@@ -20,19 +21,21 @@ struct EkranSekmesi: View {
             if engel == nil, !ekranlar.isEmpty { onizleme }
         }
         .onAppear { gorunur = true }
-        .onDisappear { gorunur = false }
+        .onDisappear { (gorunur, klavye) = (false, false) }
+        .onChange(of: buyuk) { if $0 { klavye = false } }
         .tazelenir(!buyuk, aralik: 3) { await tazele() }
         .fullScreenCover(isPresented: $buyuk) { BuyukEkran(sira: $sira, kip: $kip, oranlar: ekranlar.indices.map(oran)).environmentObject(m) }
     }
 
     private var onizleme: some View {
         VStack(spacing: 8) {
-            YakinCanli(ekran: sira, etkin: gorunur && evre == .active && !buyuk, oran: oran(sira), kip: kip, hata: { m.bildir($0) }, dokunuldu: { buyuk = true })
+            YakinCanli(ekran: sira, etkin: gorunur && evre == .active && !buyuk, oran: oran(sira), kip: kip, klavye: $klavye, hata: { m.bildir($0) }, dokunuldu: { buyuk = true })
                 .aspectRatio(oran(sira), contentMode: .fit)
                 .background { ZStack { Color.black; ProgressView().tint(.white) } }
                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             HStack(spacing: 4) {
                 Picker("Dokununca", selection: $kip) { ForEach(Kip.allCases, id: \.self) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented)
+                kucuk("keyboard", "Klavye") { klavye.toggle() }
                 if ekranlar.count > 1 { kucuk("rectangle.on.rectangle", "Öteki ekran") { sira = (sira + 1) % ekranlar.count } }
                 kucuk("arrow.up.left.and.arrow.down.right", "Büyüt") { buyuk = true }
             }
@@ -68,28 +71,31 @@ struct BuyukEkran: View {
     let oranlar: [CGFloat]
     @State var yazi: String? = nil
     @State var kaydediyor = false
+    @State var klavye = false
 
     var body: some View {
         ZStack {
             Color.black
             ProgressView().tint(.white)
-            YakinCanli(ekran: sira, etkin: evre == .active, oran: oranlar.indices.contains(sira) ? oranlar[sira] : 16 / 9, buyuk: true, kip: kip, hata: { yazi = $0 })
+            YakinCanli(ekran: sira, etkin: evre == .active, oran: oranlar.indices.contains(sira) ? oranlar[sira] : 16 / 9, buyuk: true, kip: kip, klavye: $klavye, hata: { yazi = $0 })
             if let yazi {
                 Text(yazi).font(.subheadline.weight(.semibold)).foregroundColor(.white).padding(.horizontal, 16).padding(.vertical, 10)
                     .background(Color.black.opacity(0.75), in: Capsule()).frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, 24).allowsHitTesting(false)
             }
-            VStack(spacing: 10) {
+            if !klavye { VStack(spacing: boyutu == .compact ? 6 : 10) {  // klavye açıkken yer dar
                 dugme("xmark", "Küçült") { kapat() }
                 Spacer()
                 Menu {
                     Picker("Dokununca", selection: $kip) { ForEach(Kip.allCases, id: \.self) { Label($0.rawValue, systemImage: $0.simge).tag($0) } }
                 } label: { simge(kip.simge) }.accessibilityLabel("Dokununca: " + kip.rawValue)
+                dugme("keyboard", "Klavye") { klavye = true }
                 dugme("rotate.right", "Çevir") { Temsilci.cevir(Temsilci.yatay ? .portrait : .landscape) }
                 if oranlar.count > 1 { dugme("rectangle.on.rectangle", "Öteki ekran") { sira = (sira + 1) % oranlar.count } }
                 dugme("square.and.arrow.down", "Kaydet") { kaydet() }.disabled(kaydediyor)
-            }.padding(.vertical, boyutu == .compact ? 24 : 64).padding(.trailing, 14).frame(maxWidth: .infinity, alignment: .trailing)
+            }.padding(.vertical, boyutu == .compact ? 12 : 64).padding(.trailing, 14).frame(maxWidth: .infinity, alignment: .trailing) }
         }
-        .ignoresSafeArea()
+        .ignoresSafeArea(.container)  // klavye açılınca görüntü üstüne sığar
+        .background(Color.black.ignoresSafeArea())
         .persistentSystemOverlays(.hidden).statusBarHidden()
         .onAppear {
             EkranAcik.ayarla("ekran", true)  // bakarken telefon kendini kilitlemesin

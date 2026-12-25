@@ -118,6 +118,9 @@ final class BirimDenemeleri: XCTestCase {
         XCTAssertEqual(s[0].x!, 0.3, accuracy: 1e-9)
         XCTAssertEqual(s[0].y, 2)
         XCTAssertEqual(s[3].x, 0.4)
+        s = []
+        for m in ["a", "\u{8}", "b"] { Fare.ekle(&s, Fare.Olay(is_: "yaz", ekran: 0, x: nil, y: nil, metin: m)) }
+        XCTAssertEqual(s.map { $0.metin }, ["a\u{8}b"])
     }
 
     private func ornek(_ n: Int) -> Data { Data((0..<n).map { UInt8(truncatingIfNeeded: $0 &* 31 &+ ($0 >> 8)) }) }

@@ -504,6 +504,43 @@ final class Denemeler: XCTestCase {
         cek("73-kapali")
     }
 
+    @MainActor func test10Klavye() async throws {
+        app.launch()
+        gor(ekran1, 60)
+        app.buttons["Klavye"].tap()
+        gor(app.keyboards.firstMatch)
+        cek("86-klavye")
+        app.buttons["Klavyeyi kapat"].tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+        app.buttons["Dokun"].tap()
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.18)).tap()
+        try await bekle(2)
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "yazı kutusu değilken klavye açıldı")
+        app.buttons["Büyüt"].tap()
+        gor(app.buttons["Küçült"])
+        try await sunucu("durum/yazi")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        gor(app.keyboards.firstMatch)
+        app.typeText("selam")
+        app.typeText(XCUIKeyboardKey.delete.rawValue)
+        app.typeText("\n")
+        try await bekle(2)
+        let ham = try JSONSerialization.jsonObject(with: Data(try await sunucu("olay").utf8)) as? [[Any]] ?? []
+        XCTAssertEqual(ham.compactMap { ($0.last as? [String: Any])?["metin"] as? String }.joined(), "selam\u{8}\n")
+        cek("87-klavye-dikey")
+        app.buttons["Klavyeyi kapat"].tap()
+        gor(app.buttons["Çevir"])
+        app.buttons["Çevir"].tap()
+        try await bekle(3)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.8)).tap()
+        gor(app.keyboards.firstMatch)
+        try await bekle(2)
+        cek("88-klavye-yatay")
+        app.buttons["Klavyeyi kapat"].tap()
+        gor(app.buttons["Küçült"])
+        cek("89-klavye-kapandi")
+    }
+
     @MainActor func test8YakinlasmaFareDokunmatik() async throws {
         app.launch()
         gor(ekran1, 60)
@@ -514,7 +551,7 @@ final class Denemeler: XCTestCase {
         let yakin = try await hiz()
         XCTAssertEqual(yakin["buyuk"], 1, "yakından bakınca net yayına geçmedi")
         XCTAssertFalse(app.buttons["Küçült"].exists)
-        app.buttons["Dokunmatik"].tap()
+        app.buttons["Dokun"].tap()
         let g = app.buttons["1. ekran"]
         gor(g)
         let orta = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.18))

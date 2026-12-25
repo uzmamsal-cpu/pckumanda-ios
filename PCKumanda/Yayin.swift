@@ -231,6 +231,7 @@ final class CanliGorunum: UIView {
 struct YakinCanli: UIViewRepresentable {
     let ekran: Int, etkin: Bool, oran: CGFloat
     var buyuk = false, kip = Kip.bak
+    @Binding var klavye: Bool
     var hata: (String) -> Void = { _ in }, dokunuldu: () -> Void = {}
 
     func makeUIView(context _: Context) -> Kaydirma { Kaydirma() }
@@ -239,14 +240,18 @@ struct YakinCanli: UIViewRepresentable {
         k.oran = oran
         k.dokunuldu = dokunuldu
         k.fare.hata = hata
+        k.klavyeDegisti = { klavye = $0 }
         k.ayarla(ekran, etkin, buyuk, kip)
+        k.klavyeAyarla(klavye)
     }
 
     static func dismantleUIView(_ k: Kaydirma, coordinator _: ()) { k.canli.ayarla(nil) }
 
-    final class Kaydirma: UIScrollView, UIScrollViewDelegate {
+    final class Kaydirma: UIScrollView, UIScrollViewDelegate, UIKeyInput {
         let canli = CanliGorunum(), fare = Fare()
         var dokunuldu: () -> Void = {}
+        var klavyeDegisti: (Bool) -> Void = { _ in }
+        private var klavye = false, sonImlec: CGPoint?
         private var ekran = 0, etkin = false, buyuk = false, kip: Kip?
         private var sonBoy = CGSize.zero, sonDokunus = (an: Date.distantPast, yer: CGPoint.zero)
         private var basildi: CGPoint?, surukluyor = false
@@ -287,6 +292,7 @@ struct YakinCanli: UIViewRepresentable {
             let hepsi: [UIGestureRecognizer] = [cift, tek, teker] + kumanda
             hepsi.forEach(addGestureRecognizer)
             fare.imlec = { [weak self] in self?.izle($0) }
+            fare.yaziYeri = { [weak self] in self?.klavyeDegisti(true) }
         }
 
         @available(*, unavailable) required init?(coder _: NSCoder) { fatalError("kullanılmaz") }
@@ -309,17 +315,59 @@ struct YakinCanli: UIViewRepresentable {
             canli.ayarla(etkin ? "\(ekran)" + (buyuk || zoomScale > 1.2 ? "/buyuk" : "") : nil)
         }
 
+        // MARK: klavye. Harfler yazıldıkça gider; hiçbir yerde saklanmaz.
+
+        override var canBecomeFirstResponder: Bool { true }
+        var hasText: Bool { true }  // silme tuşu hep çalışsın: bilgisayardaki yazıyı telefon bilmez
+        var autocorrectionType = UITextAutocorrectionType.no, autocapitalizationType = UITextAutocapitalizationType.none, spellCheckingType = UITextSpellCheckingType.no
+        var smartQuotesType = UITextSmartQuotesType.no, smartDashesType = UITextSmartDashesType.no
+
+        func insertText(_ yazi: String) { fare.yolla("yaz", ekran, metin: yazi) }
+        func deleteBackward() { fare.yolla("yaz", ekran, metin: "\u{8}") }
+
+        private lazy var klavyeUstu: UIToolbar = {
+            let c = UIToolbar(frame: CGRect(x: 0, y: 0, width: 320, height: 44))
+            let kapat = UIBarButtonItem(primaryAction: UIAction(image: UIImage(systemName: "keyboard.chevron.compact.down")) { [weak self] _ in self?.klavyeDegisti(false) })
+            kapat.accessibilityLabel = "Klavyeyi kapat"
+            c.items = [.flexibleSpace(), kapat]
+            c.sizeToFit()
+            return c
+        }()
+
+        override var inputAccessoryView: UIView? { klavyeUstu }
+
+        func klavyeAyarla(_ acik: Bool) {
+            guard acik != klavye else { return }
+            klavye = acik
+            DispatchQueue.main.async { [self] in  // SwiftUI çizerken odak değiştirilmez
+                if klavye { if !becomeFirstResponder() { klavyeDegisti(false) } } else { _ = resignFirstResponder() }
+            }
+        }
+
+        override func resignFirstResponder() -> Bool {
+            let oldu = super.resignFirstResponder()
+            if oldu, klavye { DispatchQueue.main.async { [self] in klavyeDegisti(false) } }  // sistem kapattı
+            return oldu
+        }
+
         override func layoutSubviews() {
             super.layoutSubviews()
-            if bounds.size != sonBoy, bounds.width > 0, bounds.height > 0 {  // ilk yerleşim ya da telefon döndü
+            var goster = false
+            if bounds.size != sonBoy, bounds.width > 0, bounds.height > 0 {  // ilk yerleşim, telefon döndü ya da klavye açılıp kapandı
+                let onceki = sonBoy.width == bounds.width ? canli.frame.width : 0
                 sonBoy = bounds.size
                 zoomScale = 1
                 let en = min(bounds.width, bounds.height * oran)
                 canli.bounds = CGRect(x: 0, y: 0, width: en, height: en / oran)
                 contentSize = canli.bounds.size
+                if onceki > en + 1 {  // klavye yer açtı: yazılar küçülmesin
+                    zoomScale = min(onceki / en, maximumZoomScale)
+                    goster = true
+                }
                 yayinSec()
             }
             canli.center = CGPoint(x: max(contentSize.width, bounds.width) / 2, y: max(contentSize.height, bounds.height) / 2)
+            if goster, let sonImlec { imleciGoster(sonImlec) }
         }
 
         func viewForZooming(in _: UIScrollView) -> UIView? { canli }
@@ -406,7 +454,11 @@ struct YakinCanli: UIViewRepresentable {
         }
 
         private func izle(_ p: CGPoint) {  // yakınken imleç görüntüden çıkmasın
-            guard kip == .fare, zoomScale > 1 else { return }
+            sonImlec = p
+            if kip == .fare, zoomScale > 1 { imleciGoster(p) }
+        }
+
+        private func imleciGoster(_ p: CGPoint) {
             let c = CGPoint(x: canli.frame.minX + p.x * canli.frame.width, y: canli.frame.minY + p.y * canli.frame.height)
             scrollRectToVisible(CGRect(x: c.x - 40, y: c.y - 40, width: 80, height: 80).intersection(canli.frame), animated: false)
         }
