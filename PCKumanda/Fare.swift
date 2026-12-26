@@ -17,7 +17,7 @@ enum Kip: String, CaseIterable {
 @MainActor
 final class Fare {
     struct Olay {
-        var is_: String, ekran: Int, x: Double?, y: Double?, tus = "sol", metin: String? = nil, noktalar: [[Double]] = [], birak = false
+        var is_: String, ekran: Int, x: Double? = nil, y: Double? = nil, tus = "sol", metin: String? = nil, noktalar: [[Double]] = [], birak = false
 
         var govde: [String: Any] {
             if is_ == "yol" { return ["noktalar": noktalar, "birak": birak] }
