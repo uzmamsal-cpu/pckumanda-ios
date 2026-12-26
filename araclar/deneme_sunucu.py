@@ -104,7 +104,7 @@ class S(BaseHTTPRequestHandler):
         if self.path.startswith("/api/dosya/"):
             return self.dosya()
         if self.server.server_port not in (8898, 8901) and not uc.startswith("yayin/"):  # Android
-            cevap = {"durum": {"ad": "Deneme Android", "en": 1080, "boy": 2400, "kilitli": "akilitli" in durum, "ekran": True, "dokunma": True, "bildirim": True, "arayan": "Ayşe" if "ariyor" in durum else None, "caliyor": False},
+            cevap = {"durum": {"ad": "Deneme Android", "en": 1080, "boy": 2400, "kilitli": "akilitli" in durum, "ekran": True, "dokunma": True, "yol": True, "akici": True, "bildirim": True, "arayan": "Ayşe" if "ariyor" in durum else None, "caliyor": False},
                      "haber": {"haberler": [dict(no=2, uygulama="WhatsApp", baslik="Ayşe", yazi="Yarın geliyor musunuz?", saat="21:40", cevap=True), dict(no=1, uygulama="Outlook", baslik="Teklif", yazi="", saat="21:05")]},
                      "cihazlar": {"cihazlar": [dict(tur="iphone", ad="iPhone")] + [dict(tur="pc", ad="PC")] * ("ayri" not in durum)}}.get(uc)
             return self.yolla(200 if cevap else 404, cevap or "Yok")

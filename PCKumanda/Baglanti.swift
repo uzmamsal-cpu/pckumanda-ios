@@ -72,7 +72,7 @@ struct Cihazlar: Decodable, Equatable {
     let cihazlar: [Cihaz]
 }
 
-struct AndroidDurum: Decodable, Equatable { let ad: String, en: Double, boy: Double, kilitli, ekran, dokunma, bildirim: Bool, arayan: String?, caliyor: Bool? }
+struct AndroidDurum: Decodable, Equatable { let ad: String, en: Double, boy: Double, kilitli, ekran, dokunma, bildirim: Bool, arayan: String?, caliyor, yol, akici: Bool? }
 
 struct AndroidHaberleri: Decodable, Equatable {
     struct Haber: Decodable, Equatable, Identifiable {

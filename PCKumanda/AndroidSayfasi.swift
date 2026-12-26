@@ -31,13 +31,16 @@ struct AndroidSekmesi: View {
             }
             ZStack {
                 ProgressView()
-                AndroidEkrani(etkin: gorunur && evre == .active, oran: d.map { $0.boy > 0 ? $0.en / $0.boy : 0.45 } ?? 0.45, hata: { m.bildir($0) })
+                AndroidEkrani(etkin: gorunur && evre == .active, oran: d.map { $0.boy > 0 ? $0.en / $0.boy : 0.45 } ?? 0.45, yol: d?.yol == true, hata: { m.bildir($0) })
                 if d?.kilitli == true { kilit }
                 if let u = m.kopuk ? "Android'e ulaşılamıyor" : engel ?? (d?.dokunma == false ? "Android'de “Uzaktan dokunma” kapalı" : nil) {
                     Text(u).font(.subheadline.weight(.semibold)).foregroundColor(.white).multilineTextAlignment(.center).padding(.horizontal, 16).padding(.vertical, 10)
                         .background(Color.black.opacity(0.8), in: RoundedRectangle(cornerRadius: 14)).padding(16).allowsHitTesting(false)
                 }
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
+            if d?.akici == false, d?.ekran == true, d?.kilitli == false, !m.kopuk {
+                Text("Görüntü yavaş: Android'de ekran paylaşma sorusuna izin verin").font(.footnote).foregroundColor(.secondary).multilineTextAlignment(.center)
+            }
             HStack(spacing: 6) {
                 tus("chevron.backward", "Geri", "geri")
                 tus("circle", "Ana ekran", "ana")
@@ -127,13 +130,14 @@ struct AndroidSekmesi: View {
 
 /// Android'in canlı ekranı; parmak orada da aynı yere dokunur
 struct AndroidEkrani: UIViewRepresentable {
-    let etkin: Bool, oran: Double, hata: (String) -> Void
+    let etkin: Bool, oran: Double, yol: Bool, hata: (String) -> Void
 
     func makeUIView(context _: Context) -> Gorunum { Gorunum() }
 
     func updateUIView(_ g: Gorunum, context _: Context) {
         g.fare.hata = hata
         g.oran = oran
+        g.yol = yol
         g.canli.ayarla(etkin ? "0" : nil, .android)
         g.setNeedsLayout()
     }
@@ -142,7 +146,7 @@ struct AndroidEkrani: UIViewRepresentable {
 
     final class Gorunum: UIView {
         let canli = CanliGorunum(), fare = Fare("dokun", .android)
-        var oran = 0.45
+        var oran = 0.45, yol = false  // yol: Android 1.7 ve sonrası
 
         init() {
             super.init(frame: .zero)
@@ -168,16 +172,19 @@ struct AndroidEkrani: UIViewRepresentable {
             return CGPoint(x: min(max(p.x / max(b.width, 1), 0), 1), y: min(max(p.y / max(b.height, 1), 0), 1))
         }
 
-        private var basili = false
+        private var basili = false, son = CGPoint.zero
 
         override func touchesBegan(_ t: Set<UITouch>, with _: UIEvent?) {
             guard let t = t.first, canli.frame.contains(t.location(in: self)) else { return }
             basili = true
-            fare.yolla("bas", 0, yer(t))
+            son = yer(t)
+            yol ? fare.parmak("bas", son) : fare.yolla("bas", 0, son)
         }
 
         override func touchesMoved(_ t: Set<UITouch>, with _: UIEvent?) {
-            if basili, let t = t.first { fare.yolla("git", 0, yer(t)) }
+            guard basili, let t = t.first else { return }
+            son = yer(t)
+            yol ? fare.parmak("git", son) : fare.yolla("git", 0, son)
         }
 
         override func touchesEnded(_: Set<UITouch>, with _: UIEvent?) { birak() }
@@ -186,7 +193,7 @@ struct AndroidEkrani: UIViewRepresentable {
         private func birak() {
             guard basili else { return }
             basili = false
-            fare.yolla("birak", 0)
+            yol ? fare.parmak("birak", son) : fare.yolla("birak", 0)
         }
     }
 }

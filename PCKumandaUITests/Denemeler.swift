@@ -381,6 +381,21 @@ final class Denemeler: XCTestCase {
         XCTAssertFalse(app.staticTexts["Sesini alan: Kanki"].exists)
     }
 
+    @MainActor func test9AndroidDokunma() async throws {
+        app.launchEnvironment["ANDROID"] = "1"
+        app.launch()
+        gor(app.buttons["Cihaz: Bilgisayar"], 60)
+        app.buttons["Cihaz: Bilgisayar"].tap()
+        menudan("Android")
+        let e = app.otherElements["Android ekranı"]
+        gor(e)
+        try await bekle(5)
+        e.swipeUp()
+        try await bekle(2)
+        for parca in [#"{"ekran": 0, "is": "bas""#, #"{"birak": true, "noktalar": [["#] { try await gitti(#"["dokun", "# + parca) }
+        cek("93-dokunma")
+    }
+
     @MainActor func test9Android() async throws {
         app.launchEnvironment["ANDROID"] = "1"
         app.launch()
@@ -394,10 +409,6 @@ final class Denemeler: XCTestCase {
         cek("91-android")
         let h = try await hiz()
         XCTAssertGreaterThan(h["son"]!, 30, "Android videosu gelmiyor")
-        e.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        e.swipeUp()
-        try await bekle(1)
-        for parca in [#""is": "bas""#, #""is": "git""#, #""is": "birak""#] { try await gitti(#"["dokun", {"ekran": 0, "# + parca) }
         app.buttons["Ana ekran"].tap()
         app.buttons["Yazı yaz"].tap()
         gor(app.alerts.textFields.firstMatch)

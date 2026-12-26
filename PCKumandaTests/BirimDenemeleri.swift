@@ -166,6 +166,10 @@ final class BirimDenemeleri: XCTestCase {
         s = []
         for m in ["a", "\u{8}", "b"] { Fare.ekle(&s, Fare.Olay(is_: "yaz", ekran: 0, x: nil, y: nil, metin: m)) }
         XCTAssertEqual(s.map { $0.metin }, ["a\u{8}b"])
+        s = []
+        for (n, birak) in [(1.0, false), (2, false), (3, true), (4, false)] { Fare.ekle(&s, Fare.Olay(is_: "yol", ekran: 0, noktalar: [[n, 0, 0]], birak: birak)) }
+        XCTAssertEqual(s.map { $0.noktalar.map { $0[0] } }, [[1, 2, 3], [4]])  // parmak kalktıktan sonrası yeni harekettir
+        XCTAssertEqual(s.map { $0.birak }, [true, false])
     }
 
     private func ornek(_ n: Int) -> Data { Data((0..<n).map { UInt8(truncatingIfNeeded: $0 &* 31 &+ ($0 >> 8)) }) }
