@@ -383,12 +383,10 @@ final class Denemeler: XCTestCase {
 
     @MainActor func test9AndroidDokunma() async throws {
         app.launchEnvironment["ANDROID"] = "1"
+        app.launchArguments += ["-cihaz", "android"]  // menü yavaş Mac'te takılıyor; onu test9Android dener
         app.launch()
-        gor(app.buttons["Cihaz: Bilgisayar"], 60)
-        app.buttons["Cihaz: Bilgisayar"].tap()
-        menudan("Android")
         let e = app.otherElements["Android ekranı"]
-        gor(e)
+        gor(e, 60)
         try await bekle(5)
         e.swipeUp()
         try await bekle(2)
